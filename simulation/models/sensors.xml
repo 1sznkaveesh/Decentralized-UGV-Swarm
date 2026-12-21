@@ -1,0 +1,41 @@
+<mujoco model="sensors">
+  <!-- ============================================================ -->
+  <!-- SENSOR DEFINITIONS FOR UGV                                   -->
+  <!-- ============================================================ -->
+  <!-- Included by ugv.xml; defines all robot sensors               -->
+  <!-- ============================================================ -->
+
+  <sensor>
+    <!-- INERTIAL MEASUREMENT UNIT (IMU) -->
+    <!-- Mounted at chassis center, 0.1m above ground -->
+    <accelerometer name="accelerometer" site="imu_site" noise="0.01" cutoff="100"/>
+    <gyro name="gyro" site="imu_site" noise="0.001" cutoff="100"/>
+    
+    <!-- Optional: Magnetometer for heading (simulated) -->
+    <!-- <magnetometer name="magnetometer" site="imu_site" noise="0.005"/> -->
+    
+    <!-- WHEEL ENCODERS -->
+    <!-- High-resolution joint position/velocity sensors -->
+    <jointpos name="wheel_left_pos" joint="wheel_left_joint" noise="0.0001"/>
+    <jointpos name="wheel_right_pos" joint="wheel_right_joint" noise="0.0001"/>
+    <jointvel name="wheel_left_vel" joint="wheel_left_joint" noise="0.001"/>
+    <jointvel name="wheel_right_vel" joint="wheel_right_joint" noise="0.001"/>
+    
+    <!-- GROUND TRUTH SENSORS (FOR EVALUATION ONLY - NOT FOR POLICY) -->
+    <!-- These provide perfect state estimation for metrics/debugging -->
+    <framepos name="gt_pos" objtype="body" objname="ugv" noise="0"/>
+    <framequat name="gt_quat" objtype="body" objname="ugv" noise="0"/>
+    <framelinvel name="gt_linvel" objtype="body" objname="ugv" noise="0"/>
+    <frameangvel name="gt_angvel" objtype="body" objname="ugv" noise="0"/>
+    
+    <!-- CONTACT / BUMPER SENSORS -->
+    <touch name="front_bumper" site="front_bumper"/>
+    <touch name="rear_bumper" site="rear_bumper"/>
+    <touch name="left_bumper" site="left_bumper"/>
+    <touch name="right_bumper" site="right_bumper"/>
+    
+    <!-- FORCE/TORQUE SENSORS (optional, for contact detection) -->
+    <!-- <force name="wheel_left_force" site="wheel_left_encoder"/> -->
+    <!-- <force name="wheel_right_force" site="wheel_right_encoder"/> -->
+  </sensor>
+</mujoco>

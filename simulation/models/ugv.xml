@@ -1,0 +1,206 @@
+<mujoco model="differential_drive_ugv">
+  <!-- ============================================================ -->
+  <!-- DIFFERENTIAL-DRIVE UGV FOR DECENTRALIZED SWARM RESEARCH      -->
+  <!-- ============================================================ -->
+  <!-- 
+    Configuration (from configs/robot.yaml):
+    - Wheel radius: 0.05 m
+    - Wheel separation: 0.25 m
+    - Footprint: 0.30 x 0.25 m
+    - Stereo baseline: 0.10 m
+    - Camera resolution: 320 x 240
+  -->
+  <!-- ============================================================ -->
+
+  <compiler angle="degree" coordinate="local" inertiafromgeom="true" discardvisual="false"/>
+  
+  <option 
+    timestep="0.005" 
+    gravity="0 0 -9.81" 
+    iterations="50" 
+    solver="Newton" 
+    ls_iterations="10"
+    noslip_iterations="10"
+    cone="elliptic"
+    jacobian="dense"
+  />
+  
+  <size njmax="1000" nconmax="500" nstack="100000" nuser_actuator="1" nuser_sensor="10"/>
+
+  <!-- ============================================================ -->
+  <!-- DEFAULT SETTINGS                                             -->
+  <!-- ============================================================ -->
+  <default>
+    <default class="visual">
+      <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.7 0.7 1"/>
+    </default>
+    <default class="collision">
+      <geom contype="1" conaffinity="1" group="2" solimp="0.9 0.95 0.001" solref="0.01 1" friction="0.8 0.1 0.01"/>
+    </default>
+    <default class="wheel">
+      <geom type="cylinder" size="0.05 0.02" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" group="1" material="wheel_mat"/>
+      <joint type="hinge" axis="0 1 0" damping="0.5" frictionloss="0.01" armature="0.1"/>
+    </default>
+    <default class="wheel_collision">
+      <geom type="sphere" size="0.05" rgba="0.2 0.2 0.2 1" contype="1" conaffinity="1" group="2" solimp="0.9 0.95 0.001" solref="0.01 1" friction="1.0 0.1 0.01" mass="0.2"/>
+    </default>
+  </default>
+
+  <!-- ============================================================ -->
+  <!-- ASSETS (meshes, textures)                                    -->
+  <!-- ============================================================ -->
+  <asset>
+    <!-- Simple procedural textures -->
+    <texture name="grid" type="2d" builtin="checker" width="512" height="512" rgb1="0.8 0.8 0.8" rgb2="0.6 0.6 0.6" mark="none"/>
+    <texture name="robot_body" type="2d" builtin="flat" width="64" height="64" rgb1="0.3 0.5 0.8"/>
+    <texture name="wheel_tex" type="2d" builtin="flat" width="64" height="64" rgb1="0.1 0.1 0.1"/>
+    
+    <material name="floor_mat" texture="grid" texrepeat="10 10" reflectance="0.1"/>
+    <material name="body_mat" texture="robot_body" rgba="0.3 0.5 0.8 1"/>
+    <material name="wheel_mat" texture="wheel_tex" rgba="0.1 0.1 0.1 1"/>
+    <material name="caster_mat" rgba="0.4 0.4 0.4 1"/>
+    <material name="camera_mat" rgba="0.1 0.1 0.1 1"/>
+  </asset>
+
+  <!-- ============================================================ -->
+  <!-- WORLD BODY                                                   -->
+  <!-- ============================================================ -->
+  <worldbody>
+    <!-- Floor -->
+    <geom name="floor" type="plane" size="10 10 0.05" material="floor_mat" condim="3" friction="0.8 0.1 0.01"/>
+    
+    <!-- Ambient light (fixed for offscreen rendering) -->
+    <light name="ambient" mode="fixed" pos="0 0 5" dir="0 0 -1" 
+           diffuse="0.6 0.6 0.6" specular="0.2 0.2 0.2" ambient="0.3 0.3 0.3" castshadow="false"/>
+    
+    <!-- Directional light (sun) - fixed for offscreen rendering -->
+    <light name="sun" mode="fixed" pos="5 5 10" dir="-1 -1 -1" 
+           diffuse="0.8 0.8 0.8" specular="0.4 0.4 0.4" castshadow="true"/>
+    
+    <!-- Additional fill light for camera rendering -->
+    <light name="fill_light" mode="fixed" pos="0 0 3" dir="0 0 -1" 
+           diffuse="0.4 0.4 0.4" specular="0.1 0.1 0.1" ambient="0.2 0.2 0.2" castshadow="false"/>
+    
+    <!-- ============================================================ -->
+    <!-- ROBOT BODY (template - instantiated via scene_builder)       -->
+    <!-- ============================================================ -->
+    <body name="ugv" pos="0 0 0.05">
+      <!-- Free joint for 6-DOF floating base -->
+      <joint name="root" type="free" limited="false" damping="0.01" armature="0.01"/>
+      
+      <!-- CHASSIS -->
+      <geom name="chassis" class="collision" type="box" size="0.15 0.125 0.05" 
+            pos="0 0 0.05" mass="2.0" material="body_mat"/>
+      <geom name="chassis_visual" class="visual" type="box" size="0.15 0.125 0.05" 
+            pos="0 0 0.05" material="body_mat"/>
+      
+      <!-- Battery/electronics box (visual) -->
+      <geom name="electronics" class="visual" type="box" size="0.08 0.06 0.03" 
+            pos="0 0 0.12" rgba="0.2 0.2 0.2 1"/>
+      
+      <!-- LEFT DRIVE WHEEL -->
+      <body name="wheel_left" pos="0 -0.125 0.05">
+        <joint name="wheel_left_joint" class="wheel" pos="0 0 0"/>
+        <geom name="wheel_left_visual" class="wheel" pos="0 0 0" material="wheel_mat"/>
+        <!-- Collision sphere at wheel bottom for proper point contact -->
+        <geom name="wheel_left_collision" class="wheel_collision" pos="0 0 -0.05"/>
+        <!-- Wheel visual details -->
+        <geom name="wheel_left_rim" class="visual" type="cylinder" size="0.03 0.01" 
+              pos="0 0 0" rgba="0.3 0.3 0.3 1"/>
+      </body>
+      
+      <!-- RIGHT DRIVE WHEEL -->
+      <body name="wheel_right" pos="0 0.125 0.05">
+        <joint name="wheel_right_joint" class="wheel" pos="0 0 0"/>
+        <geom name="wheel_right_visual" class="wheel" pos="0 0 0" material="wheel_mat"/>
+        <geom name="wheel_right_collision" class="wheel_collision" pos="0 0 -0.05"/>
+        <geom name="wheel_right_rim" class="visual" type="cylinder" size="0.03 0.01" 
+              pos="0 0 0" rgba="0.3 0.3 0.3 1"/>
+      </body>
+      
+      <!-- PASSIVE CASTER WHEEL (rear) - hinge joint for vertical-axis swivel only -->
+      <body name="caster_wheel" pos="-0.15 0 0.05">
+        <joint name="caster_wheel_joint" type="hinge" axis="0 0 1" damping="10.0" frictionloss="0.01" armature="0.01"/>
+        <geom name="caster_wheel_geom" class="collision" type="cylinder" size="0.03 0.015" 
+              pos="0 0 0" rgba="0.4 0.4 0.4 1" 
+              friction="0.5 0.1 0.01" solimp="0.9 0.95 0.001" solref="0.01 1"/>
+        <geom name="caster_wheel_visual" class="visual" type="cylinder" size="0.03 0.015" 
+              pos="0 0 0" rgba="0.4 0.4 0.4 1"/>
+      </body>
+      
+      <!-- STEREO CAMERA PAIR -->
+      <!-- Left camera -->
+      <body name="camera_left" pos="0.17 -0.05 0.08">
+        <camera name="cam_left" mode="fixed" fovy="67.5" 
+                pos="0 0 0" xyaxes="0 -1 0 0 0 -1" 
+                resolution="320 240"/>
+        <geom name="cam_left_lens" class="visual" type="cylinder" size="0.015 0.02" 
+              pos="0 0 0.02" rgba="0.05 0.05 0.05 1" euler="90 0 0"/>
+        <geom name="cam_left_body" class="visual" type="box" size="0.025 0.02 0.015" 
+              pos="0 0 0" rgba="0.2 0.2 0.2 1"/>
+      </body>
+      
+      <!-- Right camera -->
+      <body name="camera_right" pos="0.17 0.05 0.08">
+        <camera name="cam_right" mode="fixed" fovy="67.5" 
+                pos="0 0 0" xyaxes="0 -1 0 0 0 -1" 
+                resolution="320 240"/>
+        <geom name="cam_right_lens" class="visual" type="cylinder" size="0.015 0.02" 
+              pos="0 0 0.02" rgba="0.05 0.05 0.05 1" euler="90 0 0"/>
+        <geom name="cam_right_body" class="visual" type="box" size="0.025 0.02 0.015" 
+              pos="0 0 0" rgba="0.2 0.2 0.2 1"/>
+      </body>
+      
+      <!-- IMU SITE (for sensor mounting) -->
+      <site name="imu_site" pos="0 0 0.10" size="0.01" rgba="1 0 0 1" group="3"/>
+      
+      <!-- WHEEL ENCODER SITES (reference for joint sensors) -->
+      <site name="wheel_left_encoder" pos="0 -0.125 0.05" size="0.005" rgba="0 1 0 1" group="3"/>
+      <site name="wheel_right_encoder" pos="0 0.125 0.05" size="0.005" rgba="0 1 0 1" group="3"/>
+      
+      <!-- CONTACT SENSORS (bumpers) -->
+      <site name="front_bumper" pos="0.16 0 0.05" size="0.02" rgba="1 0 0 1" group="4"/>
+      <site name="rear_bumper" pos="-0.16 0 0.05" size="0.02" rgba="1 0 0 1" group="4"/>
+      <site name="left_bumper" pos="0 0.135 0.05" size="0.02" rgba="1 0 0 1" group="4"/>
+      <site name="right_bumper" pos="0 -0.135 0.05" size="0.02" rgba="1 0 0 1" group="4"/>
+    </body>
+  </worldbody>
+
+  <!-- ============================================================ -->
+  <!-- ACTUATORS                                                    -->
+  <!-- ============================================================ -->
+  <actuator>
+    <!-- Velocity actuators for differential drive wheels -->
+    <!-- kv: velocity gain (force = kv * (ctrl - velocity)) -->
+    <!-- Moderate kv for stability; joint damping provides additional stabilization -->
+    <velocity name="left_wheel_vel" joint="wheel_left_joint" kv="10" ctrlrange="-10 10" gear="1"/>
+    <velocity name="right_wheel_vel" joint="wheel_right_joint" kv="10" ctrlrange="-10 10" gear="1"/>
+  </actuator>
+
+  <!-- ============================================================ -->
+  <!-- SENSORS                                                      -->
+  <!-- ============================================================ -->
+  <sensor>
+    <!-- IMU: Accelerometer + Gyroscope at chassis center -->
+    <accelerometer name="accelerometer" site="imu_site" noise="0.01"/>
+    <gyro name="gyro" site="imu_site" noise="0.001"/>
+    
+    <!-- Wheel encoders (joint position and velocity) -->
+    <jointpos name="wheel_left_pos" joint="wheel_left_joint" noise="0.001"/>
+    <jointpos name="wheel_right_pos" joint="wheel_right_joint" noise="0.001"/>
+    <jointvel name="wheel_left_vel" joint="wheel_left_joint" noise="0.01"/>
+    <jointvel name="wheel_right_vel" joint="wheel_right_joint" noise="0.01"/>
+    
+    <!-- Root body pose (ground truth - FOR EVALUATION ONLY) -->
+    <framepos name="root_pos" objtype="body" objname="ugv" noise="0"/>
+    <framequat name="root_quat" objtype="body" objname="ugv" noise="0"/>
+    <framelinvel name="root_linvel" objtype="body" objname="ugv" noise="0"/>
+    <frameangvel name="root_angvel" objtype="body" objname="ugv" noise="0"/>
+    
+    <!-- Contact sensors (bumpers) -->
+    <touch name="front_touch" site="front_bumper"/>
+    <touch name="rear_touch" site="rear_bumper"/>
+    <touch name="left_touch" site="left_bumper"/>
+    <touch name="right_touch" site="right_bumper"/>
+  </sensor>
+</mujoco>

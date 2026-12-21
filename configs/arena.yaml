@@ -1,0 +1,110 @@
+# Arena / Environment Configuration
+
+arena:
+  # Floor
+  floor:
+    size: [10, 10]               # m [width, length]
+    thickness: 0.1               # m
+    friction: 0.8                # sliding friction
+    solimp: [0.9, 0.95, 0.001]
+    solref: [0.01, 1]
+    rgba: [0.9, 0.9, 0.9, 1]     # light gray
+  
+  # Walls (boundary)
+  walls:
+    height: 1.0                  # m
+    thickness: 0.1               # m
+    friction: 0.8
+    rgba: [0.5, 0.5, 0.5, 1]     # gray
+    enabled: true
+  
+  # Lighting
+  lighting:
+    ambient: [0.4, 0.4, 0.4]     # RGB
+    diffuse: [0.8, 0.8, 0.8]     # RGB
+    specular: [0.2, 0.2, 0.2]    # RGB
+    directional:
+      - direction: [0, 0, -1]    # overhead
+        diffuse: [0.8, 0.8, 0.8]
+        specular: [0.3, 0.3, 0.3]
+        cast_shadow: true
+      - direction: [1, -1, -1]   # angled
+        diffuse: [0.4, 0.4, 0.4]
+        specular: [0.1, 0.1, 0.1]
+        cast_shadow: false
+
+# Obstacles (static)
+obstacles:
+  # Primitive types available: box, cylinder, sphere, capsule
+  # Each obstacle: type, position, size, rgba, friction
+  
+  # Default obstacle set for testing
+  default_set:
+    - type: "box"
+      position: [2.0, 0.0, 0.25]
+      size: [0.5, 0.5, 0.5]
+      rgba: [0.6, 0.3, 0.3, 1]
+      friction: 0.7
+    - type: "cylinder"
+      position: [-1.5, 1.5, 0.5]
+      size: [0.3, 1.0]           # [radius, height]
+      rgba: [0.3, 0.6, 0.3, 1]
+      friction: 0.7
+    - type: "box"
+      position: [0.0, -2.0, 0.4]
+      size: [1.0, 0.5, 0.8]
+      rgba: [0.3, 0.3, 0.6, 1]
+      friction: 0.7
+    - type: "cylinder"
+      position: [-2.5, -1.0, 0.3]
+      size: [0.2, 0.6]
+      rgba: [0.6, 0.6, 0.3, 1]
+      friction: 0.7
+  
+  # Randomization for domain randomization
+  randomization:
+    enabled: false
+    num_obstacles: 10
+    types: ["box", "cylinder"]
+    position_range: [-4, 4, -4, 4]  # [x_min, x_max, y_min, y_max]
+    size_range:
+      box: [[0.3, 0.3, 0.3], [1.0, 1.0, 1.0]]  # [min, max] for [x, y, z]
+      cylinder: [[0.15, 0.3], [0.5, 1.5]]       # [min, max] for [radius, height]
+    height_range: [0.2, 1.5]
+    min_separation: 0.5          # m between obstacles
+    min_robot_distance: 1.0      # m from robot spawn
+
+# Robot Spawn Configuration
+spawn:
+  # For single robot (M1)
+  single:
+    position: [0, 0, 0.1]        # m [x, y, z]
+    orientation: [0, 0, 0]       # deg [roll, pitch, yaw]
+  
+  # For multi-robot (M3+)
+  multi:
+    formation: "line"            # "line", "circle", "grid", "random"
+    spacing: 1.0                 # m between robots
+    orientations: "random"       # "random", "forward", "spread"
+    positions:
+      - [0, 0, 0.1]
+      - [1.5, 0, 0.1]
+      - [0, 1.5, 0.1]
+      - [-1.5, 0, 0.1]
+      - [0, -1.5, 0.1]
+
+# Goal / Task Configuration (for navigation)
+tasks:
+  navigation:
+    goal_tolerance: 0.2          # m
+    goal_angle_tolerance: 0.2    # rad
+    max_episode_steps: 500       # at 20 Hz = 25 seconds
+    spawn_goals_random: true
+    goal_position_range: [-3, 3, -3, 3]  # [x_min, x_max, y_min, y_max]
+    min_goal_distance: 2.0       # m from spawn
+  
+  exploration:
+    map_size: [10, 10]           # m
+    frontier_threshold: 0.5      # m (min frontier size)
+    coverage_resolution: 0.1     # m/cell for global coverage tracking
+    max_episode_steps: 2000      # at 20 Hz = 100 seconds

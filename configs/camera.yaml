@@ -1,0 +1,87 @@
+# Stereo Camera Configuration
+# Intrinsics and extrinsics for simulated stereo pair
+
+stereo_camera:
+  # Image properties
+  resolution: [320, 240]       # [width, height] pixels
+  fps: 10                      # Hz
+  pixel_format: "RGB"          # "RGB", "BGR", "GRAY"
+  
+  # Lens model (pinhole)
+  fov_horizontal: 90           # degrees
+  fov_vertical: 67.5           # degrees (computed from aspect ratio)
+  
+  # Intrinsics (OpenCV convention)
+  # fx, fy: focal length in pixels (computed from MuJoCo fovy=67.5, resolution=320x240)
+  # fx = fy = (height/2) / tan(fovy/2) = 120 / tan(33.75°) ≈ 179.6
+  fx: 179.6
+  fy: 179.6
+  cx: 160.0
+  cy: 120.0
+  
+  # Distortion coefficients (k1, k2, p1, p2, k3) - zero for ideal sim camera
+  distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
+  
+  # Extrinsics (camera frame to robot base frame)
+  # Left camera
+  left:
+    position: [0.15, -0.05, 0.08]   # m [x, y, z] in robot frame
+    rotation: [0, 0, 0]              # deg [roll, pitch, yaw] - forward facing
+  
+  # Right camera
+  right:
+    position: [0.15, 0.05, 0.08]    # m [x, y, z] in robot frame
+    rotation: [0, 0, 0]              # deg [roll, pitch, yaw]
+  
+  # Baseline (distance between optical centers)
+  baseline: 0.10                 # m
+
+# Stereo Depth Estimation (OpenCV StereoSGBM)
+stereo_depth:
+  # SGBM parameters
+  min_disparity: 0
+  num_disparities: 64            # Must be divisible by 16
+  block_size: 7                  # 5, 7, 9, 11... (odd) - larger for low texture
+  
+  # Cost smoothing
+  P1: 800                        # 8 * channels * blockSize^2 = 8*1*49 = 392, use 800 for stronger smoothing
+  P2: 3200                       # 32 * channels * blockSize^2 = 32*1*49 = 1568, use 3200
+  
+  # Disparity refinement
+  disp12_max_diff: 1
+  pre_filter_cap: 31             # Reduced for low texture
+  uniqueness_ratio: 5            # Reduced for low texture (was 10)
+  speckle_window_size: 100
+  speckle_range: 32
+  mode: "SGBM_3WAY"              # "SGBM", "HH", "SGBM_3WAY"
+  
+  # Post-processing
+  wls_filter: true               # Weighted Least Squares filter
+  lambda_wls: 8000.0
+  sigma_color: 1.5
+  
+  # Depth validation
+  min_depth: 0.1                 # m
+  max_depth: 10.0                # m
+  invalid_disparity_value: -1
+
+# Local Occupancy Mapping
+local_mapping:
+  # Grid properties
+  resolution: 0.05               # m/cell
+  grid_size: [32, 128]           # [width, height] cells - extended forward coverage
+  origin: [-0.8, -0.8]           # m [x, y] in robot frame (bottom-left)
+  
+  # Height filtering (robot frame Z)
+  ground_height_max: 0.05        # m (max height considered ground)
+  obstacle_height_min: 0.10      # m (min height considered obstacle)
+  max_height: 2.0                # m (max height to consider)
+  
+  # Occupancy update
+  occupied_threshold: 0.7        # probability threshold
+  free_threshold: 0.3            # probability threshold
+  update_rate: 0.8               # Bayesian update weight for new obs
+  
+  # Ray casting
+  max_range: 5.0                 # m
+  angular_resolution: 0.5        # deg

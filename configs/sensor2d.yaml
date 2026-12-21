@@ -1,0 +1,57 @@
+# 2D Range Sensor Configuration
+# Simulates a 2D LiDAR-like sensor with ray casting
+
+sensor:
+  # Sensor type: "ray_cast" (2D LiDAR simulation)
+  type: "ray_cast"
+  
+  # Ray casting parameters
+  num_rays: 60                 # Number of rays (87° / 60 = 1.45° resolution)
+  max_range: 5.0               # m
+  fov: 87                      # degrees (Intel RealSense D455 depth horizontal FOV)
+  # fov=87 means rays from -43.5° to +43.5° relative to robot forward
+  
+  # Noise model
+  noise:
+    enabled: true
+    range_std: 0.02            # m (Gaussian noise on range measurements)
+    angular_std: 0.001         # rad (angular jitter)
+    dropout_prob: 0.01         # Probability of missed detection
+  
+  # Detection
+  detect_robots: true          # Whether to detect other robots
+  detect_walls: true           # Whether to detect arena walls
+  detect_obstacles: true       # Whether to detect static obstacles
+  robot_detection_radius: 0.2  # m (inflate robot collision radius for detection)
+  
+  # Ray casting algorithm
+  ray_step: 0.05               # m (step size for ray marching - unused with analytical)
+  use_analytical: true         # Use analytical intersection (faster, exact)
+
+# Local Occupancy Mapping
+local_mapping:
+  # Grid properties
+  resolution: 0.05             # m/cell
+  grid_size: [64, 64]          # [width, height] cells = 3.2m × 3.2m
+  origin: [-1.6, -1.6]         # m [x, y] in robot frame (bottom-left)
+  # Grid covers: x ∈ [-1.6, 1.6], y ∈ [-1.6, 1.6] in robot frame
+  
+  # Occupancy update (log-odds Bayesian)
+  log_odds_occupied: 0.85      # log(p/(1-p)) for occupied update
+  log_odds_free: -0.4          # log(p/(1-p)) for free space update
+  log_odds_prior: 0.0          # log-odds prior (0.5 probability)
+  clamp_min: -5.0              # Minimum log-odds
+  clamp_max: 5.0               # Maximum log-odds
+  
+  # Height filtering (for future 3D extension - not used in 2D)
+  # In 2D, all detections are treated as obstacles at ground level
+  
+  # Coordinate transformation
+  # Robot frame: X forward, Y left, origin at robot center
+  # Grid origin at bottom-left in robot frame
+
+# Sensor Fusion (for future EKF)
+fusion:
+  use_ekf: false               # Whether to run EKF (disabled for basic 2D)
+  wheel_odom_noise: 0.05       # Process noise for wheel odometry
+  imu_noise: 0.01              # IMU measurement noise

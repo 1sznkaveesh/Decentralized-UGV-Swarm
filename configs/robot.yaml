@@ -1,0 +1,62 @@
+# Robot Physical Configuration
+# All units SI: meters, kg, seconds, radians
+
+robot:
+  # Differential drive kinematics
+  wheel_radius: 0.05           # m
+  wheel_separation: 0.25       # m (distance between drive wheel centers)
+  wheel_width: 0.02            # m (wheel thickness)
+  
+  # Chassis
+  footprint: [0.30, 0.25]      # m [length, width] - chassis bounding box
+  chassis_height: 0.10         # m
+  chassis_mass: 2.0            # kg
+  chassis_com: [0, 0, 0.05]    # m [x, y, z] center of mass relative to chassis center
+  
+  # Caster wheel (passive)
+  caster_offset: [0, 0.15, -0.05]  # m [x, y, z] relative to chassis center
+  caster_radius: 0.03          # m
+  caster_mass: 0.1             # kg
+  
+  # Wheel properties
+  wheel_mass: 0.2              # kg per wheel
+  wheel_friction: 0.8          # dimensionless (MuJoCo friction coefficient)
+  wheel_solimp: [0.9, 0.95, 0.001]  # MuJoCo solver impedance
+  wheel_solref: [0.01, 1]      # MuJoCo solver reference
+  
+  # Actuation limits
+  max_wheel_vel: 10.0          # rad/s (approx 0.5 m/s linear at radius 0.05)
+  max_wheel_torque: 2.0        # Nm
+  max_linear_vel: 0.5          # m/s (normalized command limit)
+  max_angular_vel: 2.0         # rad/s (normalized command limit)
+  
+  # Motor dynamics (first-order approximation)
+  motor_time_constant: 0.05    # s
+  motor_damping: 0.1           # Nms/rad
+  
+  # Sensors mounting
+  stereo_baseline: 0.10        # m (distance between camera centers)
+  camera_height: 0.08          # m above ground
+  camera_forward_offset: 0.15  # m forward from chassis center
+  camera_lateral_offset: 0.05  # m lateral from center (each camera)
+  imu_position: [0, 0, 0.10]   # m relative to chassis center
+
+# Simulation
+simulation:
+  timestep: 0.005              # s (200 Hz physics)
+  control_timestep: 0.05       # s (20 Hz control)
+  camera_timestep: 0.1         # s (10 Hz camera)
+  gravity: [0, 0, -9.81]       # m/s^2
+  
+  # Contact
+  contact_margin: 0.001        # m
+  contact_solimp: [0.9, 0.95, 0.001]
+  contact_solref: [0.01, 1]
+
+# Visualization
+visualization:
+  camera_fov: 90               # degrees
+  camera_resolution: [320, 240]  # [width, height]
+  near_clip: 0.01              # m
+  far_clip: 10.0               # m
+  render_fps: 30               # Hz (for human viewing)

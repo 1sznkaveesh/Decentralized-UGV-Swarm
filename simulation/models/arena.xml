@@ -1,0 +1,48 @@
+<mujoco model="arena">
+  <!-- ============================================================ -->
+  <!-- ARENA WITH WALLS AND STATIC OBSTACLES                        -->
+  <!-- ============================================================ -->
+  <!-- This file is included by scene_builder.py to compose scenes  -->
+  <!-- ============================================================ -->
+
+  <compiler angle="degree" coordinate="local" discardvisual="false"/>
+  
+  <asset>
+    <texture name="wall_tex" type="2d" builtin="flat" width="64" height="64" rgb1="0.5 0.5 0.5"/>
+    <texture name="obstacle_tex" type="2d" builtin="flat" width="64" height="64" rgb1="0.6 0.3 0.3"/>
+    <material name="wall_mat" texture="wall_tex" rgba="0.5 0.5 0.5 1"/>
+    <material name="obstacle_mat" texture="obstacle_tex" rgba="0.6 0.3 0.3 1"/>
+  </asset>
+
+  <worldbody>
+    <!-- BOUNDARY WALLS (4 walls forming a 10x10m arena) -->
+    <!-- Wall thickness: 0.1m, Height: 1.0m -->
+    
+    <!-- North wall (positive Y) -->
+    <geom name="wall_north" type="box" size="5 0.05 0.5" pos="0 5 0.5" 
+          material="wall_mat" contype="1" conaffinity="1" friction="0.8 0.1 0.01"/>
+    
+    <!-- South wall (negative Y) -->
+    <geom name="wall_south" type="box" size="5 0.05 0.5" pos="0 -5 0.5" 
+          material="wall_mat" contype="1" conaffinity="1" friction="0.8 0.1 0.01"/>
+    
+    <!-- East wall (positive X) -->
+    <geom name="wall_east" type="box" size="0.05 5 0.5" pos="5 0 0.5" 
+          material="wall_mat" contype="1" conaffinity="1" friction="0.8 0.1 0.01"/>
+    
+    <!-- West wall (negative X) -->
+    <geom name="wall_west" type="box" size="0.05 5 0.5" pos="-5 0 0.5" 
+          material="wall_mat" contype="1" conaffinity="1" friction="0.8 0.1 0.01"/>
+    
+    <!-- STATIC OBSTACLES (defined in scene_builder.py programmatically) -->
+    <!-- This section is a template; actual obstacles added by scene_builder -->
+    <body name="obstacle_template" pos="0 0 0">
+      <!-- Example box obstacle -->
+      <!-- <geom name="obs_box_1" type="box" size="0.25 0.25 0.25" pos="2 0 0.25" 
+            material="obstacle_mat" contype="1" conaffinity="1" friction="0.7"/> -->
+      <!-- Example cylinder obstacle -->
+      <!-- <geom name="obs_cyl_1" type="cylinder" size="0.15 0.5" pos="-1.5 1.5 0.5" 
+            material="obstacle_mat" contype="1" conaffinity="1" friction="0.7"/> -->
+    </body>
+  </worldbody>
+</mujoco>

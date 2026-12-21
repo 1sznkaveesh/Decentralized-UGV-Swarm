@@ -1,0 +1,45 @@
+# 2D Robot Physical Configuration
+# All units SI: meters, kg, seconds, radians
+
+robot:
+  # Differential drive kinematics
+  wheel_radius: 0.05           # m
+  wheel_separation: 0.25       # m (distance between drive wheel centers)
+  
+  # Robot footprint (circle approximation for collision)
+  # Use max(footprint) / 2 as collision radius
+  footprint: [0.30, 0.25]      # m [length, width] - chassis bounding box
+  collision_radius: 0.15       # m (max(footprint) / 2 = 0.15)
+  
+  # Mass properties (for future physics extensions)
+  mass: 2.0                    # kg
+  moment_of_inertia: 0.02      # kg*m^2 (approximate for rectangle)
+  
+  # Actuation limits
+  max_wheel_vel: 10.0          # rad/s (approx 0.5 m/s linear at radius 0.05)
+  max_wheel_torque: 2.0        # Nm
+  max_linear_vel: 0.5          # m/s (normalized command limit)
+  max_angular_vel: 2.0         # rad/s (normalized command limit)
+  
+  # Motor dynamics (first-order approximation)
+  motor_time_constant: 0.05    # s
+  motor_damping: 0.1           # Nms/rad
+
+# Simulation
+simulation:
+  timestep: 0.02               # s (50 Hz physics)
+  control_timestep: 0.05       # s (20 Hz control)
+  sensor_timestep: 0.1         # s (10 Hz sensor)
+  gravity: 9.81                # m/s^2 (unused in 2D but kept for compatibility)
+
+# Visualization
+visualization:
+  robot_color: [0.2, 0.6, 1.0] # RGB (0-1) for robot body
+  robot_heading_color: [1.0, 1.0, 0.2]  # RGB for heading indicator
+  trajectory_color: [0.5, 0.5, 0.5, 0.5] # RGBA for trajectory
+  sensor_ray_color: [0.2, 1.0, 0.2, 0.5]  # RGBA for sensor rays
+  occupancy_grid_alpha: 0.7    # Alpha for occupancy overlay
+  arena_bg_color: [0.95, 0.95, 0.95]  # Light gray background
+  wall_color: [0.4, 0.4, 0.4]  # Gray walls
+  obstacle_color: [0.6, 0.3, 0.3]  # Reddish obstacles
+  goal_color: [0.2, 0.8, 0.2]  # Green goals

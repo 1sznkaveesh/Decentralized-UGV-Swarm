@@ -1,0 +1,85 @@
+# 2D Arena / Environment Configuration
+
+arena:
+  # Floor dimensions
+  width: 10.0                  # m (X extent)
+  height: 10.0                 # m (Y extent)
+  
+  # Walls (boundary)
+  walls:
+    enabled: true
+    thickness: 0.1             # m
+    # Walls are at x = ±width/2, y = ±height/2
+  
+  # Static obstacles
+  # Each obstacle: type, position, size, color
+  # Types: "box", "circle"
+  obstacles:
+    default_set:
+      - type: "box"
+        position: [2.0, 0.0]
+        size: [1.0, 1.0]       # [width, height]
+        color: [0.6, 0.3, 0.3]
+      - type: "circle"
+        position: [-1.5, 1.5]
+        size: [0.6]            # [radius]
+        color: [0.3, 0.6, 0.3]
+      - type: "box"
+        position: [0.0, -2.0]
+        size: [2.0, 1.0]
+        color: [0.3, 0.3, 0.6]
+      - type: "circle"
+        position: [-2.5, -1.0]
+        size: [0.4]
+        color: [0.6, 0.6, 0.3]
+      - type: "box"
+        position: [3.0, 2.5]
+        size: [1.5, 0.8]
+        color: [0.5, 0.4, 0.6]
+  
+  # Randomization for domain randomization
+  randomization:
+    enabled: false
+    num_obstacles: 10
+    types: ["box", "circle"]
+    position_range: [-4.0, 4.0, -4.0, 4.0]  # [x_min, x_max, y_min, y_max]
+    size_range:
+      box: [[0.3, 0.3], [1.5, 1.5]]         # [[min_w, min_h], [max_w, max_h]]
+      circle: [[0.15, 0.3], [0.5, 1.0]]      # [[min_r], [max_r]]
+    min_separation: 0.5           # m between obstacles
+    min_robot_distance: 1.0       # m from robot spawn
+
+# Robot Spawn Configuration
+spawn:
+  # For single robot
+  single:
+    position: [0.0, 0.0]
+    orientation: 0.0             # rad
+  
+  # For multi-robot
+  multi:
+    formation: "line"            # "line", "circle", "grid", "random"
+    spacing: 1.0                 # m between robots
+    orientations: "forward"      # "random", "forward", "spread"
+    positions:
+      - [0.0, 0.0]
+      - [1.5, 0.0]
+      - [0.0, 1.5]
+      - [-1.5, 0.0]
+      - [0.0, -1.5]
+
+# Goal / Task Configuration
+tasks:
+  navigation:
+    goal_tolerance: 0.2          # m
+    goal_angle_tolerance: 0.2    # rad
+    max_episode_steps: 500       # at 20 Hz = 25 seconds
+    spawn_goals_random: true
+    goal_position_range: [-3.0, 3.0, -3.0, 3.0]  # [x_min, x_max, y_min, y_max]
+    min_goal_distance: 2.0       # m from spawn
+  
+  exploration:
+    map_size: [10.0, 10.0]       # m
+    frontier_threshold: 0.5      # m (min frontier size)
+    coverage_resolution: 0.1     # m/cell for global coverage tracking
+    max_episode_steps: 2000      # at 20 Hz = 100 seconds
