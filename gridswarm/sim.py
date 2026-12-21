@@ -54,7 +54,13 @@ class SwarmSim:
                 self.bus.send(m)
 
     def goals_reached(self) -> bool:
+        if self.world.allow_push:
+            return all(box.delivered for box in self.world.boxes.values() if box.goal is not None)
         return all(b.goal_id is None or b.mode == Mode.DONE for b in self.bots)
+
+    @property
+    def total_energy(self) -> float:
+        return sum(self.world.energy.values())
 
     def run(self, max_ticks: int = 500, stop_when_done: bool = True) -> int:
         while self.tick < max_ticks:

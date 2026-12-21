@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .energy import EnergyModel
+
 
 @dataclass
 class CameraConfig:
@@ -36,9 +38,22 @@ class BotConfig:
 
 
 @dataclass
+class DeliveryConfig:
+    settle_ticks: int = 3            # claims must be stable this long (and a full round of turns) to start
+    claim_heartbeat_ticks: int = 5   # re-broadcast claims at least this often (repairs lost messages)
+    wait_patience_ticks: int = 4     # wait for a blocking bot before routing around it
+    max_bidding_ticks: int = 40      # stop trading after this even if claims are still changing
+    wait_timeout_ticks: int = 80     # safety net: after waiting this long, do any job I can start
+    pose_stale_ticks: int = 3        # ignore other bots' poses older than this
+    min_trade_gain: float = 0.5      # a take-over must lower the team's energy by more than this
+
+
+@dataclass
 class SimConfig:
     cell_size_m: float = 0.1
     camera: CameraConfig = field(default_factory=CameraConfig)
     comms: CommsConfig = field(default_factory=CommsConfig)
     bot: BotConfig = field(default_factory=BotConfig)
+    delivery: DeliveryConfig = field(default_factory=DeliveryConfig)
+    energy: EnergyModel = field(default_factory=EnergyModel)
     seed: int = 0

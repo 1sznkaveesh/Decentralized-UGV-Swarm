@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from gridswarm import SCENARIOS, Bot, Mode, SimConfig, Status
+from gridswarm import SCENARIOS, Mode, SimConfig, Status
 from gridswarm.camera import DepthCamera
 from gridswarm.config import CameraConfig
 from gridswarm.geometry import Action, measurement_to_cell, range_bearing, turns_to_see

@@ -13,12 +13,15 @@ from .config import CommsConfig
 
 
 class MsgType(Enum):
-    POSE = "pose"                        # where I am, where I'm moving next
+    POSE = "pose"                        # where I am, where I'm moving next (delivery: my job, phase, push line)
     OBSERVATION = "observation"          # I saw object X at cell C / I looked at C and X isn't there
     VERIFY_REQUEST = "verify_request"    # can someone look at cell C and check X?
     VERIFY_OFFER = "verify_offer"        # I can, it costs me N turns
     VERIFY_ASSIGN = "verify_assign"      # you do it
     VERIFY_DONE = "verify_done"          # I looked; result is in my OBSERVATION
+    CLAIMS = "claims"                    # jobs I hold (bid, since), my order, done jobs, boxes and routes
+    BOX_MOVED = "box_moved"              # box is now at cell (versioned)
+    ROUTE = "route"                      # new push route for a box (versioned)
 
 
 @dataclass

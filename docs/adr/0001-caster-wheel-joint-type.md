@@ -1,7 +1,7 @@
 # ADR-0001: Caster Wheel Joint Type
 
 ## Status
-Accepted
+Superseded (2026-12-21): the MuJoCo platform was removed in favour of `gridswarm/` (see commit `f8bca1b`). Kept for history.
 
 ## Context
 The differential-drive UGV requires a passive caster wheel for stability. The initial MJCF model (ugv.xml) used a hinge joint (rotation around Y-axis only) for the caster wheel.

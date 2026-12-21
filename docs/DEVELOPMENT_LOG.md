@@ -686,3 +686,40 @@ The goal is now a decentralized swarm on a line-following grid (10 cm cells) whe
 - Removed the MuJoCo platform (`simulation/`, `robots/`), the continuous 2D platform (`sim2d/`, `controllers/`, `tasks/`, `communication/`, `benchmarks/`, `baselines/`), their tests, scripts and configs, and the outdated status and architecture docs. All of it is preserved in commit `6b7d515`.
 - Known limitation: a depth ray grazing a wall corner can still mark one cell beside it as a wall.
 
+
+---
+
+## 2026-12-21: Collective box delivery
+
+Three bots push R, G and B boxes onto the goals of the same colour with the least total energy (drive 1, push 1.5, turn 0.5, wait 0), on a 10x10 grid of 20 cm cells. There is no central planner. Spec, decisions and results: `docs/spec.md`; design decisions: `docs/adr/0002-*.md`, `docs/adr/0003-*.md`.
+
+- **Added:**
+  - `gridswarm/energy.py`
+  - `gridswarm/pushing.py`: box routes, jobs, "before" rules
+  - `gridswarm/allocation.py`: trading with exact team costs
+  - `gridswarm/delivery_bot.py`
+  - `gridswarm/delivery_scenarios.py`: relay, cluster, spread, misplaced, and random layouts
+  - `gridswarm/benchmark.py`: central optimum, one box per bot, executing plans
+  - `scripts/demo_delivery.py`: viewer or headless
+  - `scripts/benchmark_delivery.py`: per-scenario tables, `--random N`
+  - `tests/test_delivery.py`
+- **Changed:**
+  - `world.py`: pushing, energy accounting, goals, dead-cell count
+  - `comms.py`: CLAIMS, BOX_MOVED and ROUTE messages
+  - `config.py`: `DeliveryConfig`
+  - `sim.py`: delivery completion, total energy
+  - `viewer.py`: delivery layer showing goals, jobs with their holders, believed box positions, and energy per bot
+- **How the allocation evolved:**
+  1. CBBA-style bidding oscillated.
+  2. Trading on single-job bids got stuck in local optima, and whole-box bids oscillated.
+  3. Exact team-cost trading always settles.
+- **Execution problems found and fixed:**
+  - Boxes were pushed into each other's waiting cells; fixed with "before" rules.
+  - Waiting loops; fixed by checking loop-freedom on every claim and order.
+  - Head-on and alternating make-way livelocks; fixed with a strict yield rank.
+  - Lost messages left stale box tables; fixed with full-state heartbeats.
+- **Results:**
+  - 100 random layouts: all delivered. Mean energy: bidding 48.6, central optimum executed 47.5, one box per bot 53.9. Bidding is better than one box per bot in 82 layouts and worse in 13.
+  - With noise and up to 30% packet loss, every run delivered.
+- **Tests:** 73 passing (exploration and delivery).
+- **Next:** RL. See "Next: reinforcement learning" in the spec.
