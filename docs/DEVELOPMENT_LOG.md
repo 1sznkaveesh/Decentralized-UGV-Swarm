@@ -678,5 +678,11 @@ Completed Phase D: Decentralized Multi-Robot Control & Coordination. The 2D plat
 
 ---
 
+## 2026-12-21: Platform replaced by `gridswarm/` (grid + shared perception)
 
+The goal is now a decentralized swarm on a line-following grid (10 cm cells) where bots share depth-camera observations and verify each other's reports. Basic rule-based logic comes first; MARL comes later.
+
+- Added `gridswarm/` (world, depth camera, broadcast comms, voting knowledge base, evidence-score occupancy map, turn-aware A*, bot, sim, pygame viewer), `scripts/demo_grid_swarm.py` and `tests/test_gridswarm.py` (25 tests).
+- Removed the MuJoCo platform (`simulation/`, `robots/`), the continuous 2D platform (`sim2d/`, `controllers/`, `tasks/`, `communication/`, `benchmarks/`, `baselines/`), their tests, scripts and configs, and the outdated status and architecture docs. All of it is preserved in commit `6b7d515`.
+- Known limitation: a depth ray grazing a wall corner can still mark one cell beside it as a wall.
 
