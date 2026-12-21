@@ -36,7 +36,6 @@ class MessageBus:
         self._pending: list[Message] = []
         self._inboxes: dict[str, list[Message]] = defaultdict(list)
         self.log: list[Message] = []        # every message sent (for the viewer)
-        self.delivered_count = 0
         self.dropped_count = 0
 
     def register(self, bot_id: str) -> None:
@@ -58,7 +57,6 @@ class MessageBus:
                     self.dropped_count += 1
                     continue
                 self._inboxes[t].append(msg)
-                self.delivered_count += 1
         self._pending = still
 
     def inbox(self, bot_id: str) -> list[Message]:

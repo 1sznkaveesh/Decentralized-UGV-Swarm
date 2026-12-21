@@ -19,11 +19,8 @@ E, N, W, S = 0, 1, 2, 3
 COLORS = {"R": (215, 60, 60), "G": (60, 170, 80), "B": (60, 110, 220)}
 
 
-def delivery_config(**overrides) -> SimConfig:
-    cfg = SimConfig(cell_size_m=0.2)
-    for k, v in overrides.items():
-        setattr(cfg, k, v)
-    return cfg
+def delivery_config() -> SimConfig:
+    return SimConfig(cell_size_m=0.2)
 
 
 def make_delivery(cfg: SimConfig, bots: list[tuple[str, tuple[int, int], int]],

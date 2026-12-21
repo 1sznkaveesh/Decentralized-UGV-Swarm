@@ -29,9 +29,6 @@ class SwarmSim:
             for m in b.drain_outbox():
                 self.bus.send(m)
 
-    def bot(self, bot_id: str) -> DeliveryBot:
-        return next(b for b in self.bots if b.id == bot_id)
-
     def step(self) -> None:
         self.tick += 1
         self.bus.deliver(self.tick)

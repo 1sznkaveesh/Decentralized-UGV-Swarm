@@ -33,10 +33,6 @@ class PlanResult:
     name: str
     estimate: float                          # energy by the bots' own estimate
     plan: dict[str, list[str]]               # bot -> job ids in order
-    executed: Optional[float] = None         # energy measured in the simulator
-    ticks: Optional[int] = None
-    delivered: Optional[bool] = None
-    handovers: Optional[int] = None
 
 
 class JobCosts:

@@ -374,3 +374,35 @@ def test_one_box_per_bot_covers_every_box_with_any_team_size(n_bots):
     assert planned == {s.job_id for r in b0.routes.values() for s in r}     # every job of every box
     boxes_per_bot = [len({j[0] for j in js}) for js in one.plan.values() if js]
     assert max(boxes_per_bot) == (2 if n_bots == 2 else 1)
+
+
+def _noisy(seed):
+    cfg = delivery_config()
+    cfg.seed = seed
+    cfg.camera.miss_prob = 0.1
+    cfg.camera.range_sigma_m = 0.02
+    cfg.comms.drop_prob = 0.2
+    return cfg
+
+
+# Recovery behaviours that only show up in particular random layouts (found by sweeping).
+@pytest.mark.parametrize("misplace, noise, n_bots, seed, behaviour", [
+    (2, False, 3, 55, "routes were blocking each other"),     # joint re-plan
+    (2, False, 3, 51, "would trap a box"),                    # trap check mid-push
+    (2, True, 3, 28, "breaking a circular wait"),             # safety net for lost messages
+    (1, False, 5, 27, "parked box is on my start cell"),
+    (2, False, 3, 34, "another box blocks the push"),
+])
+def test_recovery_behaviours(misplace, noise, n_bots, seed, behaviour):
+    cfg = _noisy(seed) if noise else delivery_config()
+    sim = random_scenario(seed, cfg, misplace=misplace, n_bots=n_bots)
+    sim.run(800)
+    assert any(behaviour in text for _, _, text in sim.events)
+    assert sim.goals_reached() and sim.world.dead_cell_violations == 0
+
+
+def test_depth_reading_stops_a_drive_into_a_box_the_detector_missed():
+    # The detector missed R right in front of A; without the depth check A pushed R onto the edge.
+    sim = random_scenario(34, _noisy(34), misplace=1, n_bots=5)
+    sim.run(800)
+    assert sim.goals_reached() and sim.world.dead_cell_violations == 0 and sim.world.bumps == 0

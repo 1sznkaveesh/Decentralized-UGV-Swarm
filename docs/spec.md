@@ -36,7 +36,7 @@ Code: `gridswarm/pushing.py`, `gridswarm/allocation.py`, `gridswarm/delivery_bot
    - A bot starts a job when its box is in place and every job before it is done. Until then it waits at the job's start (waiting is free).
    - Before acting on a box, the pusher checks it is still where expected. While pushing it reserves the box's remaining line and dead-reckons the box. Box moves are broadcast with versions.
    - Cameras check the boxes that nobody is pushing. A sighting must repeat in 2 frames before it corrects a box position, which then triggers a re-plan and a broadcast, so the bots that cannot see the box learn it by radio.
-   - A bot never drives into a box its camera shows right in front of it, even on the first frame.
+   - A bot never drives into a box its camera shows right in front of it, even on the first frame. The straight-ahead depth reading counts too, so a box the object detector misses still stops it.
    - A bot never pushes a box it cannot see in front of it. After 3 frames without it, the box is declared missing: its jobs are dropped, everyone is told, and every bot without a job searches (turns a full circle, then tries the next lookout spot) until a camera finds it.
    - A push that does not move the box has jammed on something the box hides. The pusher marks that cell as an obstacle for everyone and the routes are re-planned around it. The mark clears when a camera identifies a box there.
    - When news about other boxes arrives during a push, the pusher checks that finishing the push leaves every box a route. Push-only boxes can lock each other in, e.g. two boxes and a pillar in a 2x2 square. If finishing the push would trap a box, the pusher stops and the route is re-planned.
@@ -73,7 +73,7 @@ Code: `gridswarm/pushing.py`, `gridswarm/allocation.py`, `gridswarm/delivery_bot
 `--random 40 --noise` (10% detection misses, range noise, 10% packet loss):
 - All 40 delivered.
 - Bidding used less energy than one box per bot in 32, more in 7, and the same in 1.
-- Mean energy: bidding 50.2, optimal executed 52.1, one box per bot 55.7.
+- Mean energy: bidding 50.1, optimal executed 49.5, one box per bot 55.5.
 
 Scaling (`--random 50 --bots N`, the same 50 layouts with 2 to 5 bots):
 
@@ -88,15 +88,24 @@ More bots means more handovers, less energy and a faster finish. With 3 boxes th
 
 With 10%, 20% and 30% packet loss on the named scenarios plus 4 random ones, all 120 runs delivered.
 
-Boxes not where the bots were told (`random_scenario(seed, misplace=k)`, `--misplace K` in the demo):
+Boxes not where the bots were told (`random_scenario(seed, misplace=k)`, `--misplace K` in the demo), for every team size, without and with noise (10% detection misses, range noise, 20% packet loss), 60 layouts each, 1440 runs:
 
-| boxes misplaced | noise | layouts | delivered | bumps | mean energy |
+| bots | misplaced | noise | delivered | bumps | mean energy |
 |---|---|---|---|---|---|
-| 0 | no  | 100 | 100 | 0 | 48.6 |
-| 1 | no  | 200 | 200 | 2 (both jams on a hidden box) | 53.0 |
-| 2 | no  | 200 | 200 | 2 (both jams) | 56.8 |
-| 1 | yes | 60  | 60  | 2 (both jams) | 57.5 |
-| 2 | yes | 60  | 60  | 1 (camera missed a box) | 56.4 |
+| 2 | 0 | no / yes | 60 / 60 | 0 / 0 | 51.1 / 51.3 |
+| 2 | 1 | no / yes | 60 / 60 | 2 / 1 | 55.2 / 56.2 |
+| 2 | 2 | no / yes | 59 / 59 | 0 / 2 | 55.2 / 56.5 |
+| 3 | 0 | no / yes | 60 / 60 | 0 / 0 | 49.4 / 50.4 |
+| 3 | 1 | no / yes | 60 / 60 | 1 / 2 | 54.7 / 56.9 |
+| 3 | 2 | no / yes | 60 / 60 | 0 / 1 | 54.0 / 55.3 |
+| 4 | 0 | no / yes | 60 / 60 | 0 / 1 | 47.4 / 49.0 |
+| 4 | 1 | no / yes | 60 / 60 | 1 / 3 | 51.9 / 53.9 |
+| 4 | 2 | no / yes | 60 / 59 | 0 / 0 | 52.5 / 51.7 |
+| 5 | 0 | no / yes | 60 / 60 | 0 / 1 | 46.8 / 47.8 |
+| 5 | 1 | no / yes | 60 / 60 | 1 / 1 | 51.5 / 53.8 |
+| 5 | 2 | no / yes | 60 / 60 | 0 / 3 | 50.4 / 53.1 |
+
+No box ever ended on a dead cell. The bumps are pushes that jam on a box hidden behind the pushed one, and, with noise, rare collisions after lost messages. The 3 undelivered runs are the same layout (seed 51, 2 boxes misplaced); see the known limits.
 
 ## Known limits
 
@@ -106,3 +115,4 @@ Boxes not where the bots were told (`random_scenario(seed, misplace=k)`, `--misp
 - Each bot computes every bot's exact costs (ordering by DP over subsets). That is fast for 3 boxes and up to 5 bots; many more jobs would need an approximation.
 - Box and goal positions are given at start-up. Cameras correct them, and a missing box is searched for, but there is no exploration of an unknown arena.
 - A box hidden behind the box being pushed can only be found by jamming into it (one bump).
+- A box hidden where the pusher's own box blocks its camera can complete a locked 2x2 block (three boxes and a pillar) that no push can undo. Seen in 3 of 1440 runs, all one layout with 2 boxes misplaced (seed 51). Avoiding it would need a "look before you lock" check by another bot.

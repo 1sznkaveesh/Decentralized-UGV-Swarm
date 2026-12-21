@@ -30,7 +30,7 @@ from .allocation import LOCKED, Allocator
 from .camera import DepthFrame
 from .comms import Message, MsgType
 from .config import SimConfig
-from .geometry import HEADING_NAMES, Action, Cell, apply_turn, manhattan, measurement_to_cell, step
+from .geometry import Action, Cell, apply_turn, manhattan, measurement_to_cell, step
 from .pushing import (ArenaRules, Pose, Segment, ancestors, job_precedence, nearest_matching, plan_all_routes,
                       plan_energy, plan_route_avoiding, swept_cells, travel)
 
@@ -128,9 +128,6 @@ class DeliveryBot:
         if self.current:
             return f"{self.phase} {self.current}"
         return self.mode
-
-    def describe(self) -> str:
-        return f"{self.id} {self.cell} facing {HEADING_NAMES[self.heading]} [{self.display_mode}]"
 
     def delivered(self, box: str) -> bool:
         return self.box_cells[box] == self.goals[box]
@@ -311,7 +308,7 @@ class DeliveryBot:
         """Jobs other bots are working on (from their claims, and from their every-tick pose)."""
         out = {}
         for agent, (_, claims) in self.alloc.claims.items():
-            for j, bid in claims.items():
+            for j, (bid, _) in claims.items():
                 if bid == LOCKED:
                     out[j] = agent
         for agent, o in self.others.items():
@@ -617,15 +614,16 @@ class DeliveryBot:
     def _blocked_in_view(self) -> bool:
         """Does my camera show a box or a bot in the cell my FORWARD would fill?
 
-        Driving: the cell in front. Pushing: a bot in the cell the box goes to
-        (the box itself hides anything else behind it).
+        Driving: the cell in front. The depth image counts too: the object detector
+        can miss a box, but the straight-ahead depth reading still hits its surface.
+        Pushing: a bot in the cell the box goes to (the box hides anything else behind it).
         """
-        f = self.last_frame
-        if f is None:
-            return False
         front = step(self.cell, self.heading)
         pushing = self.phase == "push"
-        for d in f.detections:
+        ahead = min(self.last_frame.rays, key=lambda r: abs(r.bearing_rad), default=None)
+        if not pushing and ahead is not None and ahead.hit and ahead.range_m < self.cs:
+            return True
+        for d in self.last_frame.detections:
             cell = measurement_to_cell(self.cell, self.heading, d.range_m, d.bearing_rad, self.cs)
             if pushing and d.kind == "bot" and cell == step(front, self.heading):
                 return True
@@ -635,12 +633,9 @@ class DeliveryBot:
 
     def _sees(self, box: str, cell: Cell) -> bool:
         """Does my latest camera frame show ``box`` at ``cell``?"""
-        f = self.last_frame
-        if f is None:
-            return True     # no camera data (unit tests): trust the plan
         return any(d.kind == "box" and d.object_id == box and
                    measurement_to_cell(self.cell, self.heading, d.range_m, d.bearing_rad, self.cs) == cell
-                   for d in f.detections)
+                   for d in self.last_frame.detections)
 
     def _declare_missing(self, seg: Segment) -> Action:
         """The box I came to push is not there. Tell everyone; idle bots look for it."""

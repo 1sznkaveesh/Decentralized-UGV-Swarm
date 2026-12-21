@@ -43,13 +43,9 @@ python -m pytest tests
 | **Decentralized bidding** | **100/100** | **48.6** |
 | One box per bot (last semester's centralized style) | 100/100 | 53.8 |
 
-These are 100 random layouts with 3 bots, with 0 bumps and 0 boxes on dead cells. Every box is also delivered:
-- with 2 to 5 bots;
-- with up to 30% of radio messages lost;
-- with camera noise;
-- when boxes are not where the bots were told.
+These are 100 random layouts with 3 bots, with 0 bumps and 0 boxes on dead cells. Every box is also delivered with 2 to 5 bots, with camera noise, and with up to 30% of radio messages lost.
 
-The full tables are in the spec.
+When boxes are not where the bots were told, 1437 of 1440 runs deliver every box. The 3 misses are one layout where a hidden box completes a locked 2x2 block. The full tables are in the spec.
 
 ## Code
 

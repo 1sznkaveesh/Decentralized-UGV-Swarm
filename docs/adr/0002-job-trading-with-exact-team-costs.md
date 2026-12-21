@@ -4,7 +4,7 @@
 Accepted (2026-12-21)
 
 ## Context
-Three bots must split the box-pushing jobs (route segments) with no central planner, minimising the team's total energy. We chose bidding. Three designs were tried in turn:
+The bots must split the box-pushing jobs (route segments) with no central planner, minimising the team's total energy. We chose bidding. Three designs were tried in turn:
 
 1. **A simplified CBBA** (consensus-based bundle algorithm): each bot bids its marginal cost and outbid bots drop the job and everything after it. When all bots re-bid in the same tick, it oscillated forever.
 2. **Trading on single-job bids** (TraderBots style): a bot takes a job if its marginal cost is lower than the holder's bid. With turn-taking it settled, but often on a poor local optimum, because no single move helped. A "whole box" bid added on top used artificial bids, so two bots kept taking the same jobs from each other.
