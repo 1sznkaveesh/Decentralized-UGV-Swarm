@@ -4,6 +4,7 @@
     python scripts/demo_delivery.py                        # viewer (SPACE play, N step, 1-3 bot, TAB scenario)
     python scripts/demo_delivery.py --scenario spread
     python scripts/demo_delivery.py --random 7             # a random layout (seed 7)
+python scripts/demo_delivery.py --random 7 --misplace 2   # 2 boxes are not where the bots were told
     python scripts/demo_delivery.py --headless             # print the event log and totals
     python scripts/demo_delivery.py --headless --noise     # detection misses, range noise, 20% packet loss
 """
@@ -35,13 +36,15 @@ def main() -> None:
     ap.add_argument("--ticks", type=int, default=800)
     ap.add_argument("--seed", type=int, default=0, help="noise seed")
     ap.add_argument("--noise", action="store_true")
+    ap.add_argument("--misplace", type=int, default=0, metavar="K",
+                    help="with --random: K boxes are not where the bots were told")
     args = ap.parse_args()
 
     factories = {name: (lambda f=f: f(make_cfg(args))) for name, f in DELIVERY_SCENARIOS.items()}
     start = args.scenario
     if args.random is not None:
         start = f"random {args.random}"
-        factories = {start: lambda: random_scenario(args.random, make_cfg(args)), **factories}
+        factories = {start: lambda: random_scenario(args.random, make_cfg(args), misplace=args.misplace), **factories}
 
     if not args.headless:
         from gridswarm.viewer import Viewer

@@ -43,6 +43,7 @@ class DeliveryConfig:
     claim_heartbeat_ticks: int = 5   # re-broadcast claims at least this often (repairs lost messages)
     wait_patience_ticks: int = 4     # wait for a blocking bot before routing around it
     max_bidding_ticks: int = 40      # stop trading after this even if claims are still changing
+    missing_after_frames: int = 3    # frames in a row without seeing the box in front before it is "missing"
     wait_timeout_ticks: int = 80     # safety net: after waiting this long, do any job I can start
     pose_stale_ticks: int = 3        # ignore other bots' poses older than this
     min_trade_gain: float = 0.5      # a take-over must lower the team's energy by more than this

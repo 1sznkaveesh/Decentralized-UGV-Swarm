@@ -35,7 +35,7 @@ def central_plans(make):
 def bench(name: str) -> None:
     make = DELIVERY_SCENARIOS[name]
     rows = []
-    if name != "misplaced":   # the bots are told wrong positions there: a central plan would be wrong too
+    if name in ("relay", "cluster", "spread"):   # elsewhere the bots are told wrong positions: a central plan would be wrong too
         for res in central_plans(make):
             rows.append((res.name, res.estimate, run_plan(make, res.plan), res.plan))
     ex = run_plan(make, None)

@@ -47,6 +47,18 @@
 **Make way**
 : A bot blocked by another bot asks it to move. The blocking bot steps aside to the cheapest cell off the asking bot's line, but only for a higher-ranked bot (pushing > driving to a job > no job, then lower id).
 
+**Radio**
+: The broadcast channel. All bots are identical, and every message reaches every other bot (unless it is lost). POSE goes out every tick; CLAIMS go out on every change and as a heartbeat carrying the sender's whole picture; BOX_MOVED and ROUTE go out as news.
+
+**Missing box**
+: A box that is not where the bots believe it is. The pusher finds this out when its camera does not show the box in front of it for 3 frames. The box's jobs are dropped and every bot without a job searches for it until a camera sees it.
+
+**Jam / unseen cell**
+: A push that does not move the box: something the box hides from the pusher's camera is behind it. That cell becomes an obstacle for every bot until a camera identifies a box there.
+
+**Trap**
+: Boxes that can only be pushed can lock each other in (two boxes and a pillar in a 2x2 square). A pusher that learns new box positions mid-push stops if finishing would trap a box.
+
 **One box per bot**
 : The benchmark baseline in the style of last semester's centralized system: each bot delivers one whole box, with the matching chosen centrally. There are no handovers.
 

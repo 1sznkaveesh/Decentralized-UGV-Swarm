@@ -35,7 +35,13 @@ Code: `gridswarm/pushing.py`, `gridswarm/allocation.py`, `gridswarm/delivery_bot
 5. **Execution.**
    - A bot starts a job when its box is in place and every job before it is done. Until then it waits at the job's start (waiting is free).
    - Before acting on a box, the pusher checks it is still where expected. While pushing it reserves the box's remaining line and dead-reckons the box. Box moves are broadcast with versions.
-   - Cameras check the boxes that nobody is pushing. A sighting must repeat in 2 frames before it corrects a box position, which then triggers a re-plan.
+   - Cameras check the boxes that nobody is pushing. A sighting must repeat in 2 frames before it corrects a box position, which then triggers a re-plan and a broadcast, so the bots that cannot see the box learn it by radio.
+   - A bot never drives into a box its camera shows right in front of it, even on the first frame.
+   - A bot never pushes a box it cannot see in front of it. After 3 frames without it, the box is declared missing: its jobs are dropped, everyone is told, and every bot without a job searches (turns a full circle, then tries the next lookout spot) until a camera finds it.
+   - A push that does not move the box has jammed on something the box hides. The pusher marks that cell as an obstacle for everyone and the routes are re-planned around it. The mark clears when a camera identifies a box there.
+   - When news about other boxes arrives during a push, the pusher checks that finishing the push leaves every box a route. Push-only boxes can lock each other in, e.g. two boxes and a pillar in a 2x2 square. If finishing the push would trap a box, the pusher stops and the route is re-planned.
+   - If the remaining routes can no longer be ordered (each box waits for another), all boxes nobody is pushing are re-planned together. A bot never re-plans a box twice from the same information.
+   - When two bots could enter the same cell in the same tick, the one with the lower broadcast rank waits. POSE carries the heading after the bot's action, so a bot that just turned is counted.
    - A bot waits for a passing bot. If a bot is in its way, it asks it to make way. The blocking bot moves only for a higher-ranked bot: pushing beats driving to a job, which beats having no job, and then the lower id wins. It moves to the cheapest cell off the asking bot's line. Where two push lines cross, the lower id goes first.
    - Every claims heartbeat carries the sender's box positions and routes with versions, so lost messages get repaired.
    - Safety nets: a circular wait, or a wait of 80 ticks, makes a bot do a job it can start right now.
@@ -54,6 +60,9 @@ Code: `gridswarm/pushing.py`, `gridswarm/allocation.py`, `gridswarm/delivery_bot
 | cluster   | 57.5 | 57.5 | 67.0 | **61.0** |
 | spread    | 79.5 | 79.5 | 93.5 | **84.5** |
 | misplaced | –    | –    | –    | **52.0** (camera corrects G) |
+| lost_box  | –    | –    | –    | **42.0** (R missing, searched for, found) |
+| hidden_box| –    | –    | –    | **81.5** (only B sees R; A and C hear it) |
+| jammed_box| –    | –    | –    | **56.0** (push jams on hidden G, 1 bump) |
 
 `python3 scripts/benchmark_delivery.py --random 100`:
 - All 100 layouts delivered.
@@ -68,12 +77,23 @@ Code: `gridswarm/pushing.py`, `gridswarm/allocation.py`, `gridswarm/delivery_bot
 
 With 10%, 20% and 30% packet loss on the named scenarios plus 4 random ones, all 120 runs delivered.
 
+Boxes not where the bots were told (`random_scenario(seed, misplace=k)`, `--misplace K` in the demo):
+
+| boxes misplaced | noise | layouts | delivered | bumps | mean energy |
+|---|---|---|---|---|---|
+| 0 | no  | 100 | 100 | 0 | 48.6 |
+| 1 | no  | 200 | 200 | 2 (both jams on a hidden box) | 53.0 |
+| 2 | no  | 200 | 200 | 2 (both jams) | 56.8 |
+| 1 | yes | 60  | 60  | 2 (both jams) | 57.5 |
+| 2 | yes | 60  | 60  | 1 (camera missed a box) | 56.4 |
+
 ## Known limits
 
 - Bidding still uses more energy than one box per bot in 13 of 100 random layouts. The trades are single jobs or whole boxes; swaps between bots, and moves of a few jobs at once, are not tried.
 - The energy estimate ignores waiting order and other bots' bodies. Execution costs about 2 more energy than the plan on average, from detours and making way.
 - Routes are fixed per box (one cheapest route). Planning routes and allocation together could do better.
-- Box and goal positions must be known at start-up. Cameras only correct them.
+- Box and goal positions are given at start-up. Cameras correct them, and a missing box is searched for, but there is no exploration of an unknown arena.
+- A box hidden behind the box being pushed can only be found by jamming into it (one bump).
 
 ## Next: reinforcement learning
 

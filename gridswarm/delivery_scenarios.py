@@ -107,6 +107,55 @@ def misplaced(cfg: Optional[SimConfig] = None) -> SwarmSim:
     }, actual_boxes={"G": (5, 6)})
 
 
+def lost_box(cfg: Optional[SimConfig] = None) -> SwarmSim:
+    """The bots are told R is at (7,5); it is really at (4,2), where nobody is looking.
+
+    The bot that goes to push R sees nothing in front of it, tells everyone R is
+    missing, and the idle bots turn around to look until one of them finds it.
+    """
+    return make_delivery(cfg or delivery_config(), [
+        ("A", (7, 9), S),
+        ("B", (7, 4), S),
+        ("C", (3, 3), N),
+    ], {
+        "R": ((7, 5), (8, 7)),
+        "G": ((5, 7), (8, 8)),
+        "B": ((2, 2), (1, 2)),
+    }, obstacles=[(5, 4)], actual_boxes={"R": (4, 2)})
+
+
+def hidden_box(cfg: Optional[SimConfig] = None) -> SwarmSim:
+    """The bots are told R is at (1,4); it is really at (4,8), right beside B.
+
+    Only B's camera can see it there; A and C learn where R really is from B's radio message.
+    """
+    return make_delivery(cfg or delivery_config(), [
+        ("A", (5, 2), S),
+        ("B", (4, 9), W),
+        ("C", (0, 8), W),
+    ], {
+        "R": ((1, 4), (8, 2)),
+        "G": ((7, 6), (1, 2)),
+        "B": ((2, 7), (8, 1)),
+    }, actual_boxes={"R": (4, 8)})
+
+
+def jammed_box(cfg: Optional[SimConfig] = None) -> SwarmSim:
+    """G is really right behind R, so R's box hides it from A's camera and A's first push jams.
+
+    A tells everyone something unseen blocks (3,4); later it finds G missing from
+    where it was told and spots G at (3,4), which explains the jam.
+    """
+    return make_delivery(cfg or delivery_config(), [
+        ("A", (1, 4), E),
+        ("B", (9, 9), E),
+        ("C", (9, 0), E),
+    ], {
+        "R": ((2, 4), (7, 4)),
+        "G": ((5, 7), (6, 7)),
+    }, actual_boxes={"G": (3, 4)})
+
+
 def random_layout(seed: int):
     """A random 3-bot layout: boxes and goals inside the edge, sometimes one pillar."""
     import random
@@ -123,10 +172,22 @@ def random_layout(seed: int):
     return bots, boxes, obstacles
 
 
-def random_scenario(seed: int, cfg: Optional[SimConfig] = None) -> SwarmSim:
+def misplace_boxes(seed: int, boxes, obstacles, bots, count: int) -> dict:
+    """Really put ``count`` boxes somewhere other than where the bots are told (never on an edge)."""
+    import random
+    rng = random.Random(seed * 7919 + count)
+    used = {c for cell, goal in boxes.values() for c in (cell, goal)} | set(obstacles) | {c for _, c, _ in bots}
+    free = [(x, y) for x in range(1, 9) for y in range(1, 9) if (x, y) not in used]
+    moved = rng.sample(sorted(boxes), min(count, len(boxes)))
+    return dict(zip(moved, rng.sample(free, len(moved))))
+
+
+def random_scenario(seed: int, cfg: Optional[SimConfig] = None, misplace: int = 0) -> SwarmSim:
+    """A random layout; with ``misplace`` > 0 that many boxes are not where the bots were told."""
     bots, boxes, obstacles = random_layout(seed)
     cfg = cfg or delivery_config()
-    return make_delivery(cfg, bots, boxes, obstacles)
+    actual = misplace_boxes(seed, boxes, obstacles, bots, misplace) if misplace else None
+    return make_delivery(cfg, bots, boxes, obstacles, actual_boxes=actual)
 
 
 DELIVERY_SCENARIOS: dict[str, Callable[..., SwarmSim]] = {
@@ -134,4 +195,7 @@ DELIVERY_SCENARIOS: dict[str, Callable[..., SwarmSim]] = {
     "cluster": cluster,
     "spread": spread,
     "misplaced": misplaced,
+    "lost_box": lost_box,
+    "hidden_box": hidden_box,
+    "jammed_box": jammed_box,
 }

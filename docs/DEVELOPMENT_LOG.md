@@ -723,3 +723,18 @@ Three bots push R, G and B boxes onto the goals of the same colour with the leas
   - With noise and up to 30% packet loss, every run delivered.
 - **Tests:** 73 passing (exploration and delivery).
 - **Next:** RL. See "Next: reinforcement learning" in the spec.
+
+## 2026-12-21: Radio made visible; boxes that are not where the bots were told
+
+- **Viewer:** every bot's camera rays; a table of where each bot thinks each box is next to the real position; a radio feed (each message goes from one bot to all others); lines from the sender to every other bot when news goes out; grid drawn as line-following tracks with everything on the intersections; starts playing.
+- **New scenarios:** `lost_box`, `hidden_box`, `jammed_box`; `random_scenario(seed, misplace=k)` and `--misplace K`.
+- **Bugs found by misplacing boxes in 200 random layouts, fixed:**
+  - A bot pushed an empty cell to the goal and called the box delivered. Now it never pushes a box its camera does not show in front of it; after 3 frames the box is declared missing and idle bots search.
+  - A jam on a box hidden behind the pushed box repeated up to 92 times. Now the cell is marked for everyone and routes go around it until a camera identifies it.
+  - A bot drove into a box (or bot) its camera already showed in front of it. Now it waits.
+  - Two bots entered the same cell in the same tick. The lower broadcast rank now waits; POSE carries the heading after the action.
+  - A push ended in a 2x2 trap (two boxes and a pillar) because news of the other box arrived mid-push. The pusher now re-checks and stops.
+  - Endless re-planning when routes blocked each other. Now they are re-planned together, never twice from the same information.
+  - Lost messages left jobs for a box that was already delivered. Delivered boxes no longer have jobs.
+- **Results:** see the spec. All 620 runs delivered; the only bumps without noise are jams on hidden boxes.
+- **Tests:** 82 passing.

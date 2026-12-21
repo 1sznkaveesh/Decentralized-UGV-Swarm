@@ -267,6 +267,50 @@ def test_cameras_correct_a_misplaced_box():
     assert any("camera: G is at (5, 6)" in text for _, _, text in sim.events)
 
 
+def test_one_bot_sees_the_box_and_the_others_hear_it():
+    sim = DELIVERY_SCENARIOS["hidden_box"]()
+    sim.run(600)
+    assert sim.goals_reached() and sim.world.bumps == 0
+    seers = {who for _, who, text in sim.events if text.startswith("camera: R is at (4, 8)")}
+    heard = {who for _, who, text in sim.events if text.startswith("radio: B says R is at (4, 8)")}
+    assert seers == {"B"} and heard == {"A", "C"}
+
+
+def test_a_lost_box_is_announced_searched_for_and_found():
+    sim = DELIVERY_SCENARIOS["lost_box"]()
+    sim.run(600)
+    assert sim.goals_reached() and sim.world.bumps == 0
+    texts = [text for _, _, text in sim.events]
+    assert any("R is not at (7, 5): it is missing" in t for t in texts)
+    assert sum("says R is not at (7, 5): help search" in t for t in texts) == 2
+    assert any(t.startswith("camera: found R at (4, 2)") for t in texts)
+
+
+def test_nobody_pushes_a_box_it_cannot_see():
+    # The bots are told R is at (4,4) but it is not anywhere near there.
+    sim = make_delivery(delivery_config(), [("A", (1, 4), E), ("B", (9, 9), S), ("C", (9, 0), N)],
+                        {"R": ((4, 4), (7, 4))}, actual_boxes={"R": (4, 7)})
+    sim.run(400)
+    assert sim.goals_reached()
+    assert sim.world.boxes["R"].cell == (7, 4)
+    sim.step()
+    sim.step()      # let the last radio message arrive
+    assert all(b.box_cells["R"] == (7, 4) for b in sim.bots)
+
+
+def test_a_jammed_push_marks_the_cell_for_everyone():
+    # G really sits right behind R, hidden by R from the pusher's camera.
+    sim = DELIVERY_SCENARIOS["jammed_box"]()
+    sim.run(600)
+    assert sim.goals_reached()
+    assert sim.world.bumps == 1                     # the jam itself, felt once
+    texts = [text for _, _, text in sim.events]
+    assert any("push jammed: something I can't see is at (3, 4)" in t for t in texts)
+    assert sum("something unseen blocks (3, 4)" in t for t in texts) == 2
+    assert any(t.startswith("camera: found G at (3, 4)") for t in texts)
+    assert all(not b.unknown for b in sim.bots)    # explained once G was identified there
+
+
 def test_central_baselines_are_valid_plans():
     for name in ("relay", "cluster", "spread"):
         probe = DELIVERY_SCENARIOS[name]()
@@ -298,7 +342,7 @@ def test_random_layouts_deliver(seed):
     assert sim.world.dead_cell_violations == 0
 
 
-@pytest.mark.parametrize("name", ["relay", "spread", "misplaced"])
+@pytest.mark.parametrize("name", ["relay", "spread", "misplaced", "lost_box", "hidden_box"])
 def test_survives_noise_and_lost_messages(name):
     cfg = delivery_config()
     cfg.camera.miss_prob = 0.1

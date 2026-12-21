@@ -13,7 +13,7 @@ from .config import CommsConfig
 
 
 class MsgType(Enum):
-    POSE = "pose"                        # where I am, where I'm moving next (delivery: my job, phase, push line)
+    POSE = "pose"                        # where I am, where I'm moving next, which way I face (delivery: job, phase, push line)
     OBSERVATION = "observation"          # I saw object X at cell C / I looked at C and X isn't there
     VERIFY_REQUEST = "verify_request"    # can someone look at cell C and check X?
     VERIFY_OFFER = "verify_offer"        # I can, it costs me N turns

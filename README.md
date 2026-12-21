@@ -18,13 +18,19 @@ How it works:
 - Every bot computes the same push route for each box and splits it at the turns into jobs.
 - Bots trade jobs until no trade lowers the team's total energy. Handovers happen, and so does one bot delivering several boxes.
 - "Before" rules stop a box being pushed into a cell where another box is waiting.
-- Cameras check the box positions.
+- All three bots run the same code and every message is a broadcast that every other bot hears.
+- Cameras check the box positions. A bot that sees a box somewhere else tells the others.
+  A bot never pushes a box it can't see in front of it: if the box isn't there, it announces
+  it missing and the idle bots turn around to look for it.
+- A push that jams on something hidden behind the box marks that cell for everyone until a camera identifies it.
 
 Spec and results: `docs/spec.md`.
 
 ```bash
-python3 scripts/demo_delivery.py                          # viewer (SPACE play, N step, 1-3 bot, TAB scenario)
+python3 scripts/demo_delivery.py                          # viewer (SPACE play/pause, N step, TAB next layout)
+python3 scripts/demo_delivery.py --scenario lost_box      # radio: a box is missing, the bots search for it
 python3 scripts/demo_delivery.py --random 7               # a random layout
+python3 scripts/demo_delivery.py --random 7 --misplace 2  # 2 boxes are not where the bots were told
 python3 scripts/demo_delivery.py --headless --noise       # event log with sensor noise and 20% packet loss
 python3 scripts/benchmark_delivery.py                     # bidding vs central optimum vs one box per bot
 python3 scripts/benchmark_delivery.py --random 100        # summary over 100 random layouts
