@@ -31,9 +31,8 @@ from .camera import DepthFrame
 from .comms import Message, MsgType
 from .config import SimConfig
 from .geometry import HEADING_NAMES, Action, Cell, apply_turn, manhattan, measurement_to_cell, step
-from .planner import nearest_matching
-from .pushing import (ArenaRules, Pose, Segment, ancestors, job_precedence, plan_all_routes, plan_energy,
-                      plan_route_avoiding, swept_cells, travel)
+from .pushing import (ArenaRules, Pose, Segment, ancestors, job_precedence, nearest_matching, plan_all_routes,
+                      plan_energy, plan_route_avoiding, swept_cells, travel)
 
 
 class OtherBot:
@@ -61,7 +60,6 @@ class DeliveryBot:
         self.dcfg = cfg.delivery
         self.energy = cfg.energy
         self.cs = cfg.cell_size_m
-        self.goal_id = None  # interface shared with the exploration Bot
 
         self.goals = dict(goals)
         self.box_cells: dict[str, Cell] = dict(boxes)
@@ -450,13 +448,12 @@ class DeliveryBot:
             self._contest_waits += 1
         else:
             self._contest_waits = 0
-        self.next_cell = step(self.cell, self.heading) if action == Action.FORWARD else None
         self._pub_rank = (self._rank(self.current, self.phase), self.id)
+        self.next_cell = step(self.cell, self.heading) if action == Action.FORWARD else None
+        facing = apply_turn(self.heading, action) if action in (Action.TURN_LEFT, Action.TURN_RIGHT) else self.heading
         self._send(MsgType.POSE, {"cell": self.cell, "heading": self.heading, "next": self.next_cell,
                                   "waiting_on": self.waiting_on, "reserve": sorted(self._reserved_line()),
-                                  "want": self.want, "job": self.current, "phase": self.phase,
-                                  "facing": apply_turn(self.heading, action)
-                                  if action in (Action.TURN_LEFT, Action.TURN_RIGHT) else self.heading})
+                                  "want": self.want, "job": self.current, "phase": self.phase, "facing": facing})
         return action
 
     def _reserved_line(self) -> set[Cell]:

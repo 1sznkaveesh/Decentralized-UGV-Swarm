@@ -43,22 +43,10 @@ class DepthFrame:
     detections: list[Detection] = field(default_factory=list)
 
 
-@dataclass
-class Phantom:
-    """A false detection this camera keeps producing (glare, reflection, bad model).
-
-    Used to create disagreements on purpose.
-    """
-    object_id: str
-    cell: Cell
-
-
 class DepthCamera:
-    def __init__(self, cfg: CameraConfig, rng: np.random.Generator,
-                 phantoms: Optional[list[Phantom]] = None):
+    def __init__(self, cfg: CameraConfig, rng: np.random.Generator):
         self.cfg = cfg
         self.rng = rng
-        self.phantoms = phantoms or []
 
     def _range_noise(self, r: float) -> float:
         sigma = self.cfg.range_sigma_m + self.cfg.range_sigma_quad * r * r
@@ -81,7 +69,7 @@ class DepthCamera:
 
         # Depth image: march each column's ray until it hits something.
         half = math.radians(self.cfg.fov_deg / 2)
-        n = max(self.cfg.n_rays, 1)
+        n = self.cfg.n_rays
         stepsize = cs / 10
         for k in range(n):
             bearing = 0.0 if n == 1 else -half + 2 * half * k / (n - 1)
@@ -112,8 +100,4 @@ class DepthCamera:
             frame.detections.append(Detection(kind, oid, max(0.0, r + self._range_noise(r)),
                                               b + self._bearing_noise()))
 
-        for ph in self.phantoms:
-            rb = self._in_view(origin, heading, ph.cell, cs)
-            if rb is not None and world.line_of_sight(origin, ph.cell, bot_id):
-                frame.detections.append(Detection("box", ph.object_id, rb[0], rb[1]))
         return frame

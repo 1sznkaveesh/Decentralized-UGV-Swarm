@@ -20,5 +20,5 @@ Three bots must split the box-pushing jobs (route segments) with no central plan
 ## Consequences
 - Every trade strictly lowers the team total, so trading always stops (about 10 ticks in practice, 40 at most).
 - Over 100 random layouts, the settled plans average 46.8 energy against 46.0 for the central optimum.
-- Each bot plans for the others, which costs compute: exact DP over subsets for up to 9 jobs per bot. That is fine for 3 bots and 3 boxes. Scaling to more bots and boxes needs approximation; this is a candidate for RL.
+- Each bot plans for the others, which costs compute: exact DP over subsets for up to 9 jobs per bot. That is fine for 3 boxes and up to 5 bots. Many more boxes would need an approximation.
 - Swaps and moves of several jobs between bots are not tried, so some layouts still end in a local optimum.

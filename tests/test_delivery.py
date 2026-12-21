@@ -16,7 +16,7 @@ E, N, W, S = 0, 1, 2, 3
 # ------------------------------------------------------------ physics / energy
 class TestWorldPushing:
     def _world(self):
-        w = GridWorld(10, 10, 0.2, allow_push=True)
+        w = GridWorld(10, 10, 0.2)
         w.add_box("R", (4, 4), goal=(6, 4))
         w.add_bot("A", (3, 4), E)
         return w
@@ -352,3 +352,25 @@ def test_survives_noise_and_lost_messages(name):
     sim.run(800)
     assert sim.goals_reached()
     assert sim.world.dead_cell_violations == 0
+
+
+@pytest.mark.parametrize("n_bots", [2, 4, 5])
+def test_two_to_five_bots_deliver(n_bots):
+    for seed in range(4):
+        sim = random_scenario(seed, n_bots=n_bots)
+        assert len(sim.bots) == n_bots
+        sim.run(800)
+        assert sim.goals_reached(), f"{n_bots} bots, seed {seed}"
+        assert sim.world.bumps == 0 and sim.world.dead_cell_violations == 0
+
+
+@pytest.mark.parametrize("n_bots", [2, 5])
+def test_one_box_per_bot_covers_every_box_with_any_team_size(n_bots):
+    probe = random_scenario(1, n_bots=n_bots)
+    b0 = probe.bots[0]
+    poses = {b.id: (b.cell, b.heading) for b in probe.bots}
+    one = one_box_per_bot_plan(b0.rules, b0.energy, poses, dict(b0.box_cells), b0.goals)
+    planned = {j for js in one.plan.values() for j in js}
+    assert planned == {s.job_id for r in b0.routes.values() for s in r}     # every job of every box
+    boxes_per_bot = [len({j[0] for j in js}) for js in one.plan.values() if js]
+    assert max(boxes_per_bot) == (2 if n_bots == 2 else 1)

@@ -36,7 +36,7 @@ def make_delivery(cfg: SimConfig, bots: list[tuple[str, tuple[int, int], int]],
     so the cameras have something to catch.
     """
     w, h = size
-    world = GridWorld(w, h, cfg.cell_size_m, allow_push=True, energy=cfg.energy)
+    world = GridWorld(w, h, cfg.cell_size_m, energy=cfg.energy)
     for c in obstacles:
         world.obstacles.add(c)
     rules = ArenaRules(w, h, obstacles)
@@ -156,8 +156,11 @@ def jammed_box(cfg: Optional[SimConfig] = None) -> SwarmSim:
     }, actual_boxes={"G": (3, 4)})
 
 
-def random_layout(seed: int):
-    """A random 3-bot layout: boxes and goals inside the edge, sometimes one pillar."""
+BOT_IDS = "ABCDEFGH"
+
+
+def random_layout(seed: int, n_bots: int = 3):
+    """A random layout: boxes and goals inside the edge, sometimes one pillar, ``n_bots`` bots."""
     import random
     rng = random.Random(seed)
     interior = [(x, y) for x in range(1, 9) for y in range(1, 9)]
@@ -168,7 +171,7 @@ def random_layout(seed: int):
     boxes = {b: (cells[i], cells[i + 3]) for i, b in enumerate("RGB")}
     used = set(cells) | set(obstacles)
     free = [(x, y) for x in range(10) for y in range(10) if (x, y) not in used]
-    bots = [(bid, c, rng.randrange(4)) for bid, c in zip("ABC", rng.sample(free, 3))]
+    bots = [(bid, c, rng.randrange(4)) for bid, c in zip(BOT_IDS[:n_bots], rng.sample(free, n_bots))]
     return bots, boxes, obstacles
 
 
@@ -182,9 +185,9 @@ def misplace_boxes(seed: int, boxes, obstacles, bots, count: int) -> dict:
     return dict(zip(moved, rng.sample(free, len(moved))))
 
 
-def random_scenario(seed: int, cfg: Optional[SimConfig] = None, misplace: int = 0) -> SwarmSim:
+def random_scenario(seed: int, cfg: Optional[SimConfig] = None, misplace: int = 0, n_bots: int = 3) -> SwarmSim:
     """A random layout; with ``misplace`` > 0 that many boxes are not where the bots were told."""
-    bots, boxes, obstacles = random_layout(seed)
+    bots, boxes, obstacles = random_layout(seed, n_bots)
     cfg = cfg or delivery_config()
     actual = misplace_boxes(seed, boxes, obstacles, bots, misplace) if misplace else None
     return make_delivery(cfg, bots, boxes, obstacles, actual_boxes=actual)

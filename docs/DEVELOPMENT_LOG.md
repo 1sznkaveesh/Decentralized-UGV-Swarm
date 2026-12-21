@@ -738,3 +738,17 @@ Three bots push R, G and B boxes onto the goals of the same colour with the leas
   - Lost messages left jobs for a box that was already delivered. Delivered boxes no longer have jobs.
 - **Results:** see the spec. All 620 runs delivered; the only bumps without noise are jams on hidden boxes.
 - **Tests:** 82 passing.
+
+## 2026-12-22: Cleanup to the decentralized delivery system only; 2 to 5 bots
+
+- **Removed:**
+  - the exploration simulation: `bot.py`, `knowledge.py`, `local_map.py`, `scenarios.py`, its demo and its tests (box delivery covers shared perception: camera corrections, missing boxes and jams over the radio);
+  - the unused root files `grid.py`, `box.py`, `robot.py` and `planner.py`;
+  - `configs/ippo.yaml`, the MuJoCo-era ADR 0001 and the MuJoCo glossary;
+  - dead code: verification message types, `BotConfig`, phantom detections, the `allow_push` flag, unused geometry helpers.
+  - `gridswarm/planner.py` is gone too; its one used function, `nearest_matching`, moved to `pushing.py`.
+- **Kept:** `main.py`, last semester's centralized system, for the comparison.
+- **Scaling:** `random_scenario(..., n_bots=N)` and `--bots N` in the demo and the benchmark. 2 to 5 bots deliver every box (see the spec).
+- **Bug fixed:** the one-box-per-bot baseline produced no plan with more bots than boxes, and left a box out with fewer. Now every box is assigned whole to one bot, and with fewer bots some carry two. 3-bot results are unchanged.
+- **Viewer:** coordinate numbers on all four sides.
+- **Tests:** 62 passing. The 25 exploration tests were removed; 5 scaling tests were added.

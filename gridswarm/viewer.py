@@ -1,15 +1,15 @@
-"""Pygame viewer for the grid swarm (exploration and box delivery).
+"""Pygame viewer for box delivery.
 
 Controls
 --------
 SPACE  play / pause          N / RIGHT  single step
-1-9    select bot            M          show selected bot's own map (exploration)
-+ / -  speed                 R          restart scenario
-TAB    next scenario         ESC        quit
+1-9    select bot            + / -      speed
+R      restart scenario      TAB        next scenario
+ESC    quit
 
-For box delivery it shows what the selected bot believes: the goals, every push
-job still to do (an arrow, labelled with the job and the bot holding it), and
-where it thinks each box is.
+It shows every bot's camera rays, the push jobs still to do as the selected bot
+sees them (an arrow, labelled with the job and the bot holding it), where each
+bot thinks each box is, and the radio traffic between the bots.
 """
 
 from __future__ import annotations
@@ -21,8 +21,6 @@ import pygame
 
 from .comms import MsgType
 from .geometry import heading_angle
-from .knowledge import Status
-from .local_map import OCCUPIED, UNKNOWN
 from .sim import SwarmSim
 
 MIN_CELL, MAX_CELL = 24, 56   # pixels per grid cell (scaled to the arena)
@@ -38,20 +36,6 @@ WALL = (60, 60, 70)
 TEXT = (30, 30, 35)
 MUTED = (120, 120, 125)
 BOT_COLORS = [(235, 140, 30), (140, 80, 200), (20, 160, 160), (200, 70, 120), (90, 140, 40)]
-STATUS_COLORS = {
-    Status.CONFIRMED: (40, 160, 70),
-    Status.REPORTED: (220, 180, 20),
-    Status.DISPUTED: (235, 120, 20),
-    Status.REJECTED: (200, 40, 40),
-    Status.UNKNOWN: (150, 150, 150),
-}
-MSG_COLORS = {
-    MsgType.OBSERVATION: (40, 120, 220),
-    MsgType.VERIFY_REQUEST: (200, 60, 200),
-    MsgType.VERIFY_OFFER: (200, 60, 200),
-    MsgType.VERIFY_ASSIGN: (200, 60, 200),
-    MsgType.VERIFY_DONE: (200, 60, 200),
-}
 
 
 class Viewer:
@@ -74,7 +58,6 @@ class Viewer:
         self.playing = True
         self.tps = 4.0
         self.selected = 0
-        self.show_map = False
         self._acc = 0.0
         self._radio_sim = None
 
@@ -115,8 +98,6 @@ class Viewer:
             self.playing = not self.playing
         elif k in (pygame.K_n, pygame.K_RIGHT):
             self.sim.step()
-        elif k == pygame.K_m:
-            self.show_map = not self.show_map
         elif k in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
             self.tps = min(self.tps * 1.5, 60)
         elif k in (pygame.K_MINUS, pygame.K_KP_MINUS):
@@ -132,16 +113,11 @@ class Viewer:
         return True
 
     # -------------------------------------------------------------- draw
-    @staticmethod
-    def _is_delivery(bot) -> bool:
-        return hasattr(bot, "alloc")
-
     def draw(self) -> None:
         s = self.screen
         s.fill(BG)
         world = self.sim.world
         sel = self.sim.bots[self.selected]
-        delivery = self._is_delivery(sel)
 
         # Line-following tracks: every cell is an intersection of these lines.
         for x in range(world.width):
@@ -163,24 +139,13 @@ class Viewer:
                     font=self.small, color=MUTED)
         self._label("y↑", (MARGIN - edge, MARGIN - edge), font=self.small, color=MUTED)
 
-        if delivery:
-            for box in world.boxes.values():
-                if box.goal is not None:
-                    r = self.rect(box.goal, GOAL_FRAC)
-                    pygame.draw.rect(s, tuple(int(0.3 * c + 0.7 * 245) for c in box.color), r)
-                    pygame.draw.rect(s, box.color, r, 2)
-                    self._label(box.box_id, self.px(box.goal), dy=self.cs // 2, font=self.small, color=box.color)
+        for box in world.boxes.values():
+            if box.goal is not None:
+                r = self.rect(box.goal, GOAL_FRAC)
+                pygame.draw.rect(s, tuple(int(0.3 * c + 0.7 * 245) for c in box.color), r)
+                pygame.draw.rect(s, box.color, r, 2)
+                self._label(box.box_id, self.px(box.goal), dy=self.cs // 2, font=self.small, color=box.color)
 
-        if self.show_map and not delivery:
-            shade = pygame.Surface((self.cs, self.cs), pygame.SRCALPHA)
-            shade.fill((0, 0, 0, 70))
-            for x in range(world.width):
-                for y in range(world.height):
-                    v = sel.map.get((x, y))
-                    if v == UNKNOWN:
-                        s.blit(shade, self.rect((x, y)))
-                    elif v == OCCUPIED:
-                        pygame.draw.rect(s, (200, 60, 60), self.rect((x, y), 0.6), 2)
 
         for c in world.obstacles:
             pygame.draw.rect(s, WALL, self.rect(c, 0.8))
@@ -205,31 +170,9 @@ class Viewer:
                 pygame.draw.line(s, alpha_col, origin, end, 1)
         s.set_clip(None)
 
-        if delivery:
-            self._draw_jobs(sel)
-
-        # Selected bot's beliefs about objects
-        for oid in ([] if delivery else sel.kb.known_objects()):
-            bel = sel.kb.belief(oid)
-            if bel.cell is None:
-                continue
-            col = STATUS_COLORS[bel.status]
-            r = self.rect(bel.cell, 0.9)
-            pygame.draw.rect(s, col, r, 3, border_radius=4)
-            if bel.status == Status.REJECTED:
-                pygame.draw.line(s, col, r.topleft, r.bottomright, 3)
-                pygame.draw.line(s, col, r.topright, r.bottomleft, 3)
-
-        if delivery:
-            self._update_radio()
-            self._draw_radio_lines()
-        # Messages sent last tick
-        last = [m for m in self.sim.bus.log if m.tick == self.sim.tick and m.type in MSG_COLORS]
-        for m in last:
-            src = self.sim.world.bodies[m.sender].cell
-            targets = [m.recipient] if m.recipient else [b.id for b in self.sim.bots if b.id != m.sender]
-            for t in targets:
-                pygame.draw.line(s, MSG_COLORS[m.type], self.px(src), self.px(self.sim.world.bodies[t].cell), 2)
+        self._draw_jobs(sel)
+        self._update_radio()
+        self._draw_radio_lines()
 
         # Bots
         for i, b in enumerate(self.sim.bots):
@@ -244,13 +187,8 @@ class Viewer:
             tip = (c[0] + (r + 5) * math.cos(th), c[1] - (r + 5) * math.sin(th))
             pygame.draw.line(s, TEXT, c, tip, 3)
             self._label(b.id, c, font=self.small, color=(255, 255, 255))
-            if b.goal_id and b.goal_id in world.boxes:
-                pygame.draw.line(s, col, c, self.px(world.boxes[b.goal_id].cell), 1)
 
-        if delivery:
-            self._sidebar_delivery(sel)
-        else:
-            self._sidebar(sel)
+        self._sidebar(sel)
         self._log()
         pygame.display.flip()
 
@@ -362,7 +300,7 @@ class Viewer:
                 if b.id != sender:
                     pygame.draw.line(self.screen, col, src, self.px(world.bodies[b.id].cell), width)
 
-    def _sidebar_delivery(self, sel) -> None:
+    def _sidebar(self, sel) -> None:
         x = self.arena_w + 2 * MARGIN
         y = MARGIN
         world = self.sim.world
@@ -371,7 +309,7 @@ class Viewer:
         state = "playing" if self.playing else "paused"
         done = sum(b.delivered for b in world.boxes.values())
         y = self._text(f"{state}  {self.tps:.1f} ticks/s   bumps {world.bumps}", x, y, color=MUTED)
-        y = self._text("SPACE play  N step  +/- speed  R restart  TAB scenario", x, y, self.small, MUTED) + 6
+        y = self._text("SPACE play  N step  1-9 bot  +/- speed  R restart  TAB next", x, y, self.small, MUTED) + 6
         y = self._text(f"energy {self.sim.total_energy:.1f}   delivered {done}/{len(world.boxes)}", x, y, self.big)
         e = sel.energy
         y = self._text(f"drive {e.drive:g}  push {e.push:g}  turn {e.turn:g}  wait {e.wait:g}", x, y,
@@ -419,41 +357,6 @@ class Viewer:
         self.screen.blit(f.render(text, True, color), (x, y))
         return y + f.get_linesize()
 
-    def _sidebar(self, sel) -> None:
-        x = self.arena_w + 2 * MARGIN
-        y = MARGIN
-        y = self._text(f"{self.names[self.idx]}   tick {self.sim.tick}", x, y, self.big)
-        state = "playing" if self.playing else "paused"
-        y = self._text(f"{state}  {self.tps:.1f} ticks/s   bumps {self.sim.world.bumps}", x, y, color=MUTED)
-        y = self._text("SPACE play  N step  1-9 bot  M map", x, y, self.small, MUTED)
-        y = self._text("+/- speed  R restart  TAB scenario", x, y, self.small, MUTED) + 8
-
-        for i, b in enumerate(self.sim.bots):
-            col = BOT_COLORS[i % len(BOT_COLORS)]
-            pygame.draw.circle(self.screen, col, (x + 7, y + 8), 6)
-            goal = b.goal_id or "-"
-            st = b.kb.belief(b.goal_id).status.value if b.goal_id else ""
-            y = self._text(f"  {b.id}  goal:{goal:6s} {st:9s} {b.display_mode}", x + 6, y,
-                           color=TEXT if b is sel else MUTED)
-        y += 10
-        y = self._text(f"What {sel.id} believes:", x, y, self.big)
-        for oid in sel.kb.known_objects():
-            bel = sel.kb.belief(oid)
-            pygame.draw.rect(self.screen, STATUS_COLORS[bel.status], (x, y + 3, 10, 10))
-            y = self._text(f"  {oid:6s} {bel.status.value:9s} @{bel.cell}", x + 4, y)
-            who = []
-            if bel.supporters:
-                who.append("yes: " + ",".join(bel.supporters))
-            if bel.opponents:
-                who.append("no: " + ",".join(bel.opponents))
-            y = self._text("      " + "   ".join(who), x + 4, y, self.small, MUTED)
-        y += 10
-        for st, col in STATUS_COLORS.items():
-            if st == Status.UNKNOWN:
-                continue
-            pygame.draw.rect(self.screen, col, (x, y + 3, 10, 10))
-            y = self._text(f"  {st.value}", x + 4, y, self.small, MUTED)
-        y = self._text("lines: blue = observation shared, magenta = verification", x, y + 4, self.small, MUTED)
 
     def _log(self) -> None:
         x = MARGIN

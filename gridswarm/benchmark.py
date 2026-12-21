@@ -173,25 +173,37 @@ def optimal_plan(rules: ArenaRules, energy: EnergyModel, bots: dict[str, Pose],
 
 def one_box_per_bot_plan(rules: ArenaRules, energy: EnergyModel, bots: dict[str, Pose],
                          box_cells: dict[str, tuple[int, int]], goals: dict[str, tuple[int, int]]) -> PlanResult:
+    """Last semester's style: each box is pushed all the way by one bot (no handovers).
+
+    Boxes are spread as evenly as possible: one per bot when there are enough bots,
+    otherwise some bots deliver two, one after the other. The cheapest such plan wins.
+    """
     routes = plan_all_routes(rules, box_cells, goals, energy)
     preds = job_precedence(routes)[0]
     cost = JobCosts(rules, energy, box_cells, routes, ancestors(preds))
     ids, boxes = sorted(bots), sorted(routes)
+    cap = -(-len(boxes) // len(ids))      # most boxes any one bot gets
 
-    def whole(bot: str, box: str) -> float:
+    def chain(bot: str, order: tuple[str, ...]) -> float:
         pose, total = bots[bot], 0.0
-        for s in routes[box]:
-            total += cost(pose, s)
-            pose = s.finish
+        for box in order:
+            for s in routes[box]:
+                total += cost(pose, s)
+                pose = s.finish
         return total
 
-    best = (INF, None)
-    for perm in itertools.permutations(boxes, len(ids)):
-        c = sum(whole(b, x) for b, x in zip(ids, perm))
-        plan = {b: routes[x] for b, x in zip(ids, perm)}
-        if c < best[0] and _chains_feasible(plan, preds):
-            best = (c, perm)
-    plan = {b: [s.job_id for s in routes[x]] for b, x in zip(ids, best[1])} if best[1] else {}
+    best: tuple[float, Optional[dict[str, tuple[str, ...]]]] = (INF, None)
+    for owners in itertools.product(ids, repeat=len(boxes)):
+        if any(owners.count(b) > cap for b in ids):
+            continue
+        mine = {b: [x for x, o in zip(boxes, owners) if o == b] for b in ids}
+        for orders in itertools.product(*(itertools.permutations(mine[b]) for b in ids)):
+            assign = dict(zip(ids, orders))
+            c = sum(chain(b, o) for b, o in assign.items())
+            plan = {b: [s for x in o for s in routes[x]] for b, o in assign.items()}
+            if c < best[0] and _chains_feasible(plan, preds):
+                best = (c, assign)
+    plan = {b: [s.job_id for x in o for s in routes[x]] for b, o in best[1].items()} if best[1] else {}
     return PlanResult("one box per bot (central, last semester)", best[0], plan)
 
 

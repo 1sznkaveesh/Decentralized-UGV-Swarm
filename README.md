@@ -1,56 +1,71 @@
 # Swarm_System
 
-## Decentralized grid swarm (`gridswarm/`)
+A decentralized robot swarm that delivers boxes on a line-following grid. Bots push red, green and blue boxes onto the goals of the same colour, using as little total energy as possible. There is no central planner: every bot runs the same code, sees with its own depth camera, and broadcasts what it knows to every other bot.
 
-Bots move on a grid, like line followers (10 cm cells in the exploration scenarios). Each bot has a depth camera and converts range and bearing into grid cells itself. Every bot broadcasts what it sees. A bot can reach a goal it cannot see when the others tell it where the goal is. A report from a single bot is confirmed by a second bot rotating to look, and conflicting reports are settled by more looks and a majority vote. There is no central planner.
+## How it works
 
-```bash
-python3 scripts/demo_grid_swarm.py                      # viewer (SPACE play, N step, 1-3 select bot, M bot's map, TAB scenario)
-python3 scripts/demo_grid_swarm.py --scenario phantom   # a false sighting gets voted down
-python3 scripts/demo_grid_swarm.py --headless --noise   # event log with sensor noise and packet loss
-```
+- **Arena:** 10x10 crossings of a line grid, 20 cm apart. A position is (x, y): x is the column from the left and y the row from the bottom, both 0 to 9. Boxes and goals are never on the edge.
+- **Energy:** drive 1 per cell, push 1.5, 90° turn 0.5, wait 0.
+- **Routes and jobs:** every bot computes the same push route for each box and splits it at the turns into jobs.
+- **Trading:** bots trade jobs until no trade lowers the team's total energy. Handovers happen, and so does one bot delivering several boxes. "Before" rules stop a box being pushed into a cell where another box is waiting.
+- **Radio:** every message is a broadcast that every other bot hears.
+- **Beliefs:** each bot keeps its own picture of where the boxes are. It starts from the given positions and is corrected by its camera and by the radio.
+  - A bot never pushes a box it can't see in front of it. If the box isn't there, the bot announces it missing and the idle bots search for it.
+  - A push that jams on something hidden behind the box marks that cell for everyone until a camera identifies it.
+- **Team size:** works with 2 to 5 bots.
 
-## Box delivery (`gridswarm/`)
+Spec and results: `docs/spec.md`. Design decisions: `docs/adr/`. Terms: `GLOSSARY.md`.
 
-Three bots push red, green and blue boxes onto the goals of the same colour, using as little total energy as possible: drive 1 per cell, push 1.5, turn 0.5, wait 0. The arena is 10x10 cells of 20 cm. There is no central planner.
-
-How it works:
-- Every bot computes the same push route for each box and splits it at the turns into jobs.
-- Bots trade jobs until no trade lowers the team's total energy. Handovers happen, and so does one bot delivering several boxes.
-- "Before" rules stop a box being pushed into a cell where another box is waiting.
-- All three bots run the same code and every message is a broadcast that every other bot hears.
-- Cameras check the box positions. A bot that sees a box somewhere else tells the others.
-  A bot never pushes a box it can't see in front of it: if the box isn't there, it announces
-  it missing and the idle bots turn around to look for it.
-- A push that jams on something hidden behind the box marks that cell for everyone until a camera identifies it.
-
-Spec and results: `docs/spec.md`.
+## Run
 
 ```bash
-python3 scripts/demo_delivery.py                          # viewer (SPACE play/pause, N step, TAB next layout)
-python3 scripts/demo_delivery.py --scenario lost_box      # radio: a box is missing, the bots search for it
-python3 scripts/demo_delivery.py --random 7               # a random layout
-python3 scripts/demo_delivery.py --random 7 --misplace 2  # 2 boxes are not where the bots were told
-python3 scripts/demo_delivery.py --headless --noise       # event log with sensor noise and 20% packet loss
-python3 scripts/benchmark_delivery.py                     # bidding vs central optimum vs one box per bot
-python3 scripts/benchmark_delivery.py --random 100        # summary over 100 random layouts
+pip install -r requirements.txt
+
+python scripts/demo_delivery.py                           # viewer: SPACE play/pause, N step, 1-9 bot, TAB next layout
+python scripts/demo_delivery.py --scenario lost_box       # a box is missing; the bots search for it
+python scripts/demo_delivery.py --random 7                # a random layout
+python scripts/demo_delivery.py --random 7 --misplace 2   # 2 boxes are not where the bots were told
+python scripts/demo_delivery.py --random 7 --bots 5       # 5 bots
+python scripts/demo_delivery.py --headless --noise        # event log with sensor noise and 20% packet loss
+
+python scripts/benchmark_delivery.py                      # bidding vs central optimum vs one box per bot
+python scripts/benchmark_delivery.py --random 100         # summary over 100 random layouts
+python scripts/benchmark_delivery.py --random 50 --bots 5 # scaling
+
+python -m pytest tests
 ```
 
-On 100 random layouts, bidding delivers every box. It averages 48.6 energy, against 47.5 for the central optimum and 53.9 for one box per bot.
+## Results
 
-Tests for both: `python3 -m pytest tests`.
+| | delivered | mean energy |
+|---|---|---|
+| Central optimum (computed outside the bots, for comparison) | 100/100 | 47.5 |
+| **Decentralized bidding** | **100/100** | **48.6** |
+| One box per bot (last semester's centralized style) | 100/100 | 53.8 |
 
-## Centralized baseline (original demo)
+These are 100 random layouts with 3 bots, with 0 bumps and 0 boxes on dead cells. Every box is also delivered:
+- with 2 to 5 bots;
+- with up to 30% of radio messages lost;
+- with camera noise;
+- when boxes are not where the bots were told.
 
+The full tables are in the spec.
 
-This project simulates a swarm of autonomous robots that cooperatively transport boxes to predefined goal locations. Each robot is assigned a task based on proximity, computes an optimal box-pushing path using a space-time A* search algorithm, and dynamically avoids collisions with other agents using a global reservation matrix. 
+## Code
 
-To maximize system throughput, bots prioritize active delivery runs without halting mid-route. Once a block is dropped, the bot evaluates the global timeline to check if its parking spot blocks an upcoming path. If a conflict is detected, it reactively moves the minimum distance necessary to clear the lane; otherwise, it stays parked to conserve energy.
+| File | What it does |
+|---|---|
+| `gridswarm/world.py` | Ground truth: grid, boxes, bots, pushing, energy. Only the simulator and cameras read it |
+| `gridswarm/camera.py` | Depth camera: 100° view, 2.5 m range, occlusion, optional noise |
+| `gridswarm/comms.py` | Broadcast radio with latency and optional message loss |
+| `gridswarm/pushing.py` | Box routes, jobs, "before" rules, energy-weighted path planning |
+| `gridswarm/allocation.py` | Job trading with exact team costs |
+| `gridswarm/delivery_bot.py` | The bot: beliefs, radio, trading, driving, pushing, recovery |
+| `gridswarm/sim.py` | Tick loop: look, listen, decide, then everyone moves at once |
+| `gridswarm/delivery_scenarios.py` | Named and random layouts |
+| `gridswarm/benchmark.py` | Central plans used only for comparison |
+| `gridswarm/viewer.py` | Pygame viewer |
 
-## How to Run
+## Centralized baseline (last semester)
 
-```bash
-py main.py
-```
-### For Demonstration
-https://youtu.be/0U6KzOHRwBk
+`main.py` is last semester's centralized system: a Tkinter demo where one planner assigns boxes by proximity and routes every bot with space-time A* and a global reservation table. Run it with `python main.py`. Video: https://youtu.be/0U6KzOHRwBk

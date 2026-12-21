@@ -11,16 +11,18 @@ A bot at cell p facing d pushes the box at p+d to p+2d by driving forward.
 * ``job_precedence``: which jobs must be done before which, so that no box is
   pushed into a cell where another box is waiting.
 * ``plan_all_routes``: routes for every box, the same on every bot.
+* ``nearest_matching``: closest reachable cell with some property.
 """
 
 from __future__ import annotations
 
 import heapq
+from collections import deque
 from dataclasses import dataclass
 from typing import Callable, Iterable, Optional
 
 from .energy import EnergyModel
-from .geometry import HEADING_NAMES, HEADING_VECTORS, Action, Cell, apply_turn, manhattan, step
+from .geometry import HEADING_NAMES, HEADING_VECTORS, Action, Cell, apply_turn, manhattan, neighbors4, step
 
 Pose = tuple[Cell, int]
 
@@ -378,3 +380,19 @@ def plan_all_routes(rules: ArenaRules, box_cells: dict[str, Cell], goals: dict[s
             others = {o: r for o, r in routes.items() if o != b}
             routes[b] = plan_route_avoiding(rules, b, box_cells, goals, others, energy) or []
     return routes
+
+
+def nearest_matching(start: Cell, blocked: Callable[[Cell], bool], match: Callable[[Cell], bool],
+                     max_cells: int = 20_000) -> Optional[Cell]:
+    """Breadth-first search for the closest reachable cell satisfying ``match``."""
+    seen = {start}
+    q = deque([start])
+    while q and len(seen) < max_cells:
+        c = q.popleft()
+        if c != start and match(c):
+            return c
+        for n in neighbors4(c):
+            if n not in seen and not blocked(n):
+                seen.add(n)
+                q.append(n)
+    return None

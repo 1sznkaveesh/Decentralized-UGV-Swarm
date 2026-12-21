@@ -2,27 +2,23 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import numpy as np
 
-from .bot import Bot, Mode
-from .camera import DepthCamera, DepthFrame, Phantom
+from .camera import DepthCamera, DepthFrame
 from .comms import MessageBus
 from .config import SimConfig
+from .delivery_bot import DeliveryBot
 from .geometry import Action
 from .world import GridWorld
 
 
 class SwarmSim:
-    def __init__(self, world: GridWorld, bots: list[Bot], cfg: SimConfig,
-                 phantoms: Optional[dict[str, list[Phantom]]] = None):
+    def __init__(self, world: GridWorld, bots: list[DeliveryBot], cfg: SimConfig):
         self.world = world
         self.bots = bots
         self.cfg = cfg
-        phantoms = phantoms or {}
         self.bus = MessageBus(cfg.comms, np.random.default_rng(cfg.seed + 10_000))
-        self.cameras = {b.id: DepthCamera(cfg.camera, np.random.default_rng(cfg.seed + i + 1), phantoms.get(b.id))
+        self.cameras = {b.id: DepthCamera(cfg.camera, np.random.default_rng(cfg.seed + i + 1))
                         for i, b in enumerate(bots)}
         self.frames: dict[str, DepthFrame] = {}
         self.actions: dict[str, Action] = {}
@@ -33,7 +29,7 @@ class SwarmSim:
             for m in b.drain_outbox():
                 self.bus.send(m)
 
-    def bot(self, bot_id: str) -> Bot:
+    def bot(self, bot_id: str) -> DeliveryBot:
         return next(b for b in self.bots if b.id == bot_id)
 
     def step(self) -> None:
@@ -54,9 +50,7 @@ class SwarmSim:
                 self.bus.send(m)
 
     def goals_reached(self) -> bool:
-        if self.world.allow_push:
-            return all(box.delivered for box in self.world.boxes.values() if box.goal is not None)
-        return all(b.goal_id is None or b.mode == Mode.DONE for b in self.bots)
+        return all(box.delivered for box in self.world.boxes.values() if box.goal is not None)
 
     @property
     def total_energy(self) -> float:

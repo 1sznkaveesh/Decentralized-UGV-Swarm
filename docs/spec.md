@@ -1,6 +1,6 @@
-# Spec: Collective box delivery (3 bots, 3 boxes, 3 goals)
+# Spec: Collective box delivery (3 boxes, 3 goals, 2 to 5 bots)
 
-Status: resolved (implemented 2026-12-21; next step is RL, see the end)
+Status: resolved (implemented 2026-12-21, scaling to 2–5 bots added 2026-12-22)
 
 ## Goal
 
@@ -47,7 +47,7 @@ Code: `gridswarm/pushing.py`, `gridswarm/allocation.py`, `gridswarm/delivery_bot
    - Safety nets: a circular wait, or a wait of 80 ticks, makes a bot do a job it can start right now.
 6. **Outside benchmark, never used by the bots** (`gridswarm/benchmark.py`):
    - optimal: a central brute force over every split and order of the same jobs;
-   - one box per bot: like last semester's centralized system, each bot delivers one whole box, with the matching chosen centrally;
+   - one box per bot: like last semester's centralized system, each box is delivered whole by one bot (no handovers), with the matching chosen centrally. With fewer bots than boxes, some bots deliver two boxes one after the other;
    - every plan is also executed in the simulator.
 
 ## Results (2026-12-21)
@@ -67,13 +67,24 @@ Code: `gridswarm/pushing.py`, `gridswarm/allocation.py`, `gridswarm/delivery_bot
 `python3 scripts/benchmark_delivery.py --random 100`:
 - All 100 layouts delivered.
 - Bidding used less energy than one box per bot in 82, more in 13, and the same in 5.
-- Mean energy: optimal estimate 46.0, optimal executed 47.5, one box per bot 53.9, bidding 48.6.
+- Mean energy: optimal estimate 46.0, optimal executed 47.5, one box per bot 53.8, bidding 48.6.
 - 0 bumps and 0 boxes on dead cells.
 
 `--random 40 --noise` (10% detection misses, range noise, 10% packet loss):
 - All 40 delivered.
-- Bidding used less energy than one box per bot in 31, more in 7, and the same in 2.
-- Mean energy: bidding 50.5, optimal executed 52.8, one box per bot 56.1.
+- Bidding used less energy than one box per bot in 32, more in 7, and the same in 1.
+- Mean energy: bidding 50.2, optimal executed 52.1, one box per bot 55.7.
+
+Scaling (`--random 50 --bots N`, the same 50 layouts with 2 to 5 bots):
+
+| bots | delivered | optimal executed | one box per bot | bidding | handovers | bumps | mean ticks |
+|---|---|---|---|---|---|---|---|
+| 2 | 50/50 | 50.6 | 53.0 | **51.7** | 28 | 0 | 48 |
+| 3 | 50/50 | 48.8 | 55.3 | **50.0** | 43 | 0 | 45 |
+| 4 | 50/50 | 47.8 | 52.6 | **47.9** | 65 | 0 | 40 |
+| 5 | 50/50 | 46.3 | 51.3 | **47.4** | 84 | 0 | 40 |
+
+More bots means more handovers, less energy and a faster finish. With 3 boxes the gains flatten out after 4 bots.
 
 With 10%, 20% and 30% packet loss on the named scenarios plus 4 random ones, all 120 runs delivered.
 
@@ -92,14 +103,6 @@ Boxes not where the bots were told (`random_scenario(seed, misplace=k)`, `--misp
 - Bidding still uses more energy than one box per bot in 13 of 100 random layouts. The trades are single jobs or whole boxes; swaps between bots, and moves of a few jobs at once, are not tried.
 - The energy estimate ignores waiting order and other bots' bodies. Execution costs about 2 more energy than the plan on average, from detours and making way.
 - Routes are fixed per box (one cheapest route). Planning routes and allocation together could do better.
+- Each bot computes every bot's exact costs (ordering by DP over subsets). That is fast for 3 boxes and up to 5 bots; many more jobs would need an approximation.
 - Box and goal positions are given at start-up. Cameras correct them, and a missing box is searched for, but there is no exploration of an unknown arena.
 - A box hidden behind the box being pushed can only be found by jamming into it (one bump).
-
-## Next: reinforcement learning
-
-The rule-based backend is the baseline and the environment. RL candidates, in the order they would pay off:
-1. **Trading policy**: learn which trades to propose (MAPPO/QMIX over the claims state) instead of the greedy exact-cost rule.
-2. **Execution policy**: learn waiting, making way and detours (the 2-energy execution gap).
-3. **Scaling**: 2 to 5 bots and more boxes, where exact ordering (DP over subsets) gets expensive.
-
-Rewards: minus energy, with a bonus per delivered box. The metrics already exist: energy, ticks, handovers, bumps and messages.

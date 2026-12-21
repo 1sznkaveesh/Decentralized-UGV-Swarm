@@ -5,6 +5,7 @@
     python scripts/benchmark_delivery.py --scenario relay
     python scripts/benchmark_delivery.py --random 100      # summary over 100 random layouts
     python scripts/benchmark_delivery.py --random 40 --noise
+    python scripts/benchmark_delivery.py --random 20 --bots 5   # scaling: 2 to 5 bots
 
 Plans compared (all use the same box routes and energy model):
 * optimal: central brute force over every split and order of the jobs (outside the bots)
@@ -50,7 +51,7 @@ def bench(name: str) -> None:
         print(f"  {label}: " + "  ".join(f"{b}={'+'.join(js) or '-'}" for b, js in sorted(plan.items())))
 
 
-def bench_random(n: int, noise: bool) -> None:
+def bench_random(n: int, noise: bool, n_bots: int = 3) -> None:
     def cfg_for(seed):
         cfg = delivery_config()
         cfg.seed = seed
@@ -63,7 +64,7 @@ def bench_random(n: int, noise: bool) -> None:
     rows, failed = [], []
     for seed in range(n):
         def make(seed=seed):
-            return random_scenario(seed, cfg_for(seed))
+            return random_scenario(seed, cfg_for(seed), n_bots=n_bots)
         best, one = central_plans(make)
         bid = run_plan(make, None, 800)
         one_ex = run_plan(make, one.plan, 800)
@@ -78,7 +79,7 @@ def bench_random(n: int, noise: bool) -> None:
 
     def mean(xs):
         return statistics.mean(xs) if xs else float("nan")
-    print(f"{n} random layouts{' with noise and 10% packet loss' if noise else ''}")
+    print(f"{n} random layouts, {n_bots} bots{', with noise and 10% packet loss' if noise else ''}")
     print(f"  bidding delivered every box in {n - len(failed)}/{n}" + (f"  (failed: {failed})" if failed else ""))
     print(f"  bidding vs one box per bot (executed): less energy in {better}, more in {worse}, "
           f"equal in {len(ok) - better - worse}")
@@ -96,9 +97,10 @@ def main() -> None:
     ap.add_argument("--scenario", choices=list(DELIVERY_SCENARIOS))
     ap.add_argument("--random", type=int, metavar="N", help="summary over N random layouts")
     ap.add_argument("--noise", action="store_true", help="with --random: sensor noise and packet loss")
+    ap.add_argument("--bots", type=int, default=3, help="with --random: number of bots (2 to 5)")
     args = ap.parse_args()
     if args.random:
-        bench_random(args.random, args.noise)
+        bench_random(args.random, args.noise, args.bots)
         return
     for name in ([args.scenario] if args.scenario else DELIVERY_SCENARIOS):
         bench(name)

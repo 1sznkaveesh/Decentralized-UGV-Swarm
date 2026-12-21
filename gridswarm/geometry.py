@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Iterator, Optional
+from typing import Iterator
 
 Cell = tuple[int, int]
 
@@ -50,9 +50,6 @@ def manhattan(a: Cell, b: Cell) -> int:
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
-def chebyshev(a: Cell, b: Cell) -> int:
-    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
-
 
 def apply_turn(heading: int, action: Action) -> int:
     if action == Action.TURN_LEFT:
@@ -62,19 +59,6 @@ def apply_turn(heading: int, action: Action) -> int:
     return heading
 
 
-def heading_between(a: Cell, b: Cell) -> Optional[int]:
-    """Heading that moves from ``a`` to the 4-neighbour ``b``."""
-    for h, (dx, dy) in HEADING_VECTORS.items():
-        if (a[0] + dx, a[1] + dy) == b:
-            return h
-    return None
-
-
-def turn_towards(heading: int, target: int) -> Action:
-    diff = (target - heading) % 4
-    if diff == 0:
-        return Action.WAIT
-    return Action.TURN_RIGHT if diff == 3 else Action.TURN_LEFT
 
 
 def range_bearing(from_cell: Cell, heading: int, to_cell: Cell, cell_size: float) -> tuple[float, float]:
@@ -120,21 +104,3 @@ def bresenham(a: Cell, b: Cell) -> list[Cell]:
         if e2 <= dx:
             err += dx
             y0 += sy
-
-
-def turns_to_see(from_cell: Cell, heading: int, target: Cell, cell_size: float,
-                 fov_deg: float, max_range_m: float, margin_deg: float = 3.0) -> Optional[tuple[int, int]]:
-    """Fewest 90-degree turns that put ``target`` inside the camera FOV.
-
-    Returns ``(turns, heading_after)`` or ``None`` if it is out of range.
-    Line-of-sight is not checked here.
-    """
-    rng, _ = range_bearing(from_cell, heading, target, cell_size)
-    if rng > max_range_m or target == from_cell:
-        return None
-    half = math.radians(fov_deg / 2 - margin_deg)
-    for turns, h in ((0, heading), (1, (heading + 1) % 4), (1, (heading - 1) % 4), (2, (heading + 2) % 4)):
-        _, bearing = range_bearing(from_cell, h, target, cell_size)
-        if abs(bearing) <= half:
-            return turns, h
-    return None

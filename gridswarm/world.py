@@ -30,12 +30,11 @@ class BotBody:
 
 
 class GridWorld:
-    def __init__(self, width: int, height: int, cell_size: float = 0.1, allow_push: bool = False,
+    def __init__(self, width: int, height: int, cell_size: float = 0.1,
                  energy: Optional[EnergyModel] = None):
         self.width = width
         self.height = height
         self.cell_size = cell_size
-        self.allow_push = allow_push
         self.energy_model = energy or EnergyModel()
         self.obstacles: set[Cell] = set()
         self.boxes: dict[str, Box] = {}
@@ -46,10 +45,6 @@ class GridWorld:
         self.dead_cell_violations = 0            # box pushed onto an edge / corner (should stay 0)
 
     # --- construction -------------------------------------------------
-    def add_wall(self, a: Cell, b: Cell) -> None:
-        for c in bresenham(a, b):
-            self.obstacles.add(c)
-
     def add_box(self, box_id: str, cell: Cell, color=(200, 60, 60), goal: Optional[Cell] = None) -> None:
         self.boxes[box_id] = Box(box_id, cell, color, goal)
 
@@ -97,15 +92,15 @@ class GridWorld:
     def apply(self, bot_id: str, action: Action) -> bool:
         """Execute an action. Returns False if a forward move bumped into something.
 
-        Driving into a box pushes it one cell (if pushing is enabled and the cell
-        behind it is free). Delivered boxes are locked in place.
+        Driving into a box pushes it one cell if the cell behind it is free.
+        Delivered boxes are locked in place.
         """
         body = self.bodies[bot_id]
         em = self.energy_model
         if action == Action.FORWARD:
             nxt = step(body.cell, body.heading)
             box = self.box_at(nxt)
-            if box is not None and self.allow_push and not box.delivered:
+            if box is not None and not box.delivered:
                 beyond = step(nxt, body.heading)
                 if not self.is_traversable(beyond):
                     self.bumps += 1

@@ -1,15 +1,13 @@
 # Glossary
 
-## Grid swarm (`gridswarm/`)
-
 **Cell / heading**
-: The arena is a grid; a bot sits on a cell (x east, y north) facing E, N, W or S. Actions: forward one cell, turn 90° left or right, wait. Bots localise by counting along the lines (odometry), never from the simulator.
+: The arena is a grid of line crossings; a bot sits on a cell (x, y): column x from the left, row y from the bottom, facing E, N, W or S. Actions: forward one cell, turn 90° left or right, wait. Bots localise by counting along the lines (odometry), never from the simulator.
 
 **Depth camera**
 : Gives range and bearing to what a bot sees; the bot converts them to a cell itself (`measurement_to_cell`).
 
-**Belief / report / confirmation** (exploration)
-: What a bot thinks is at a cell, built from its own sightings and other bots' reports. A single report is confirmed by a second bot turning to look; conflicting reports are settled by more looks and a vote.
+**Belief**
+: A bot's own picture of where each box is. It starts from the positions given at start-up and is corrected by the bot's camera (a sighting must repeat in 2 frames) and by the radio (newest version wins). Bots act only on their beliefs, never on the true world.
 
 **Energy**
 : Cost of an action: drive 1 per cell, push 1.5 per cell, 90° turn 0.5, wait 0. The delivery goal is the least total energy for the team.
@@ -60,87 +58,4 @@
 : Boxes that can only be pushed can lock each other in (two boxes and a pillar in a 2x2 square). A pusher that learns new box positions mid-push stops if finishing would trap a box.
 
 **One box per bot**
-: The benchmark baseline in the style of last semester's centralized system: each bot delivers one whole box, with the matching chosen centrally. There are no handovers.
-
----
-
-The sections below describe the MuJoCo platform that was removed in commit `f8bca1b` (kept for history and for the hardware parameters).
-
-## Core Concepts
-
-**UGV (Unmanned Ground Vehicle)**
-: A differential-drive mobile robot with two independently actuated wheels and a passive caster for stability.
-
-**Differential Drive**
-: A drive configuration where turning is achieved by rotating the left and right wheels at different speeds. Linear velocity `v = (v_r + v_l) / 2`, angular velocity `ω = (v_r - v_l) / L` where `L` is wheel separation.
-
-**CTDE (Centralized Training, Decentralized Execution)**
-: A MARL paradigm where training uses global information (centralized critic) but deployed actors receive only local observations.
-
-**Local Occupancy Grid**
-: A robot-centric 2D grid representing obstacle occupancy in the robot's local frame. Size 32×32 cells at 0.05 m/cell = 1.6×1.6 m field of view.
-
-**Stereo Baseline**
-: The distance between the optical centers of the left and right cameras. Configured as 0.10 m.
-
-**Wheel Odometry**
-: Dead-reckoning position estimate computed by integrating wheel encoder measurements through the differential-drive kinematic model.
-
-**EKF (Extended Kalman Filter)**
-: State estimator fusing wheel odometry (prediction) with IMU measurements (correction) for pose estimation.
-
-## Coordinate Frames
-
-**World Frame**
-: Fixed inertial frame. Origin at arena center. Z up.
-
-**Robot Base Frame**
-: Attached to chassis center. X forward, Y left, Z up. Origin at ground level.
-
-**Camera Frame**
-: Attached to each camera optical center. X right, Y down, Z forward (OpenCV convention).
-
-## Physical Parameters
-
-**Wheel Radius (r)**
-: 0.05 m. Relates wheel angular velocity to linear velocity: `v_wheel = r * ω_wheel`.
-
-**Wheel Separation (L)**
-: 0.25 m. Distance between drive wheel centers.
-
-**Chassis Footprint**
-: 0.30 × 0.25 m (length × width). Bounding box for collision.
-
-**Caster Offset**
-: [0, -0.15, -0.05] m in robot frame (behind and below chassis center).
-
-## Sensor Definitions
-
-**IMU (Inertial Measurement Unit)**
-: Accelerometer (linear acceleration + gravity) + Gyroscope (angular velocity). Mounted at chassis center, 0.10 m above ground.
-
-**Wheel Encoder**
-: Joint position and velocity sensor on each drive wheel hinge joint.
-
-**Ground Truth**
-: Perfect state from MuJoCo (root_pos, root_quat, root_linvel, root_angvel). FOR EVALUATION ONLY - never used by policy.
-
-**Contact Sensor (Bumper)**
-: Touch sensor at front, rear, left, right of chassis.
-
-## Simulation Terms
-
-**Physics Timestep**
-: 0.005 s (200 Hz). MuJoCo integration step.
-
-**Control Timestep**
-: 0.05 s (20 Hz). Policy action frequency.
-
-**Camera Timestep**
-: 0.1 s (10 Hz). Stereo rendering frequency.
-
-**Velocity Actuator**
-: MuJoCo actuator applying force `f = kv * (ctrl - velocity)`. Used for wheel velocity control.
-
-**Offscreen Rendering**
-: Headless GPU/CPU rendering without display. Required for training on headless servers.
+: The benchmark baseline in the style of last semester's centralized system: each box is delivered whole by one bot, with the matching chosen centrally. There are no handovers. With fewer bots than boxes, some bots deliver two.
