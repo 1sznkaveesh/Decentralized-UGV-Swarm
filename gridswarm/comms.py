@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 
@@ -13,10 +13,10 @@ from .config import CommsConfig
 
 
 class MsgType(Enum):
-    POSE = "pose"                        # where I am, where I'm moving next, which way I face (delivery: job, phase, push line)
-    CLAIMS = "claims"                    # jobs I hold (bid, since), my order, done jobs, boxes and routes
-    BOX_MOVED = "box_moved"              # box is now at cell (versioned)
-    ROUTE = "route"                      # new push route for a box (versioned)
+    POSE = "pose"                # every tick: where I am, what I'm doing, where I'm going
+    CLAIMS = "claims"            # my jobs in order, and my whole picture of the arena
+    BOX_MOVED = "box_moved"      # news about a box
+    ROUTE = "route"              # a new push route for a box
 
 
 @dataclass
@@ -25,7 +25,6 @@ class Message:
     sender: str
     tick: int
     payload: dict[str, Any] = field(default_factory=dict)
-    recipient: Optional[str] = None      # None = everyone
 
 
 class MessageBus:
@@ -51,8 +50,7 @@ class MessageBus:
             if tick < msg.tick + self.cfg.latency_ticks:
                 still.append(msg)
                 continue
-            targets = [msg.recipient] if msg.recipient else [m for m in self.members if m != msg.sender]
-            for t in targets:
+            for t in (m for m in self.members if m != msg.sender):
                 if self.cfg.drop_prob and self.rng.random() < self.cfg.drop_prob:
                     self.dropped_count += 1
                     continue

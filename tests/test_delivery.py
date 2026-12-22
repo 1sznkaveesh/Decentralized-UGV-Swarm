@@ -4,7 +4,8 @@ import pytest
 
 from gridswarm.allocation import Allocator
 from gridswarm.benchmark import one_box_per_bot_plan, optimal_plan, run_plan
-from gridswarm.delivery_scenarios import (DELIVERY_SCENARIOS, delivery_config, make_delivery, random_scenario)
+from gridswarm.config import noisy_config
+from gridswarm.delivery_scenarios import DELIVERY_SCENARIOS, make_delivery, random_scenario
 from gridswarm.energy import EnergyModel
 from gridswarm.geometry import Action
 from gridswarm.pushing import ArenaRules, Segment, job_precedence, plan_box_route
@@ -73,7 +74,7 @@ class TestRoutes:
 
     def test_scenario_rejects_goal_on_edge(self):
         with pytest.raises(ValueError, match="edge"):
-            make_delivery(delivery_config(), [("A", (0, 0), N)], {"R": ((3, 3), (0, 5))})
+            make_delivery(None, [("A", (0, 0), N)], {"R": ((3, 3), (0, 5))})
 
 
 # ---------------------------------------------------------------- job order
@@ -122,7 +123,7 @@ class TestJobOrder:
         # Blue at (5,6) is boxed in by green (4,6), red (5,5) and the pillar.
         bots, boxes = [("A", (5, 4), E), ("B", (5, 7), S), ("C", (8, 5), E)], \
             {"R": ((5, 5), (3, 6)), "G": ((4, 6), (3, 1)), "B": ((5, 6), (5, 1))}
-        sim = make_delivery(delivery_config(), bots, boxes, [(5, 3)])
+        sim = make_delivery(None, bots, boxes, [(5, 3)])
         b0 = sim.bots[0]
         assert b0.routes["B"]
         assert b0.precedence()["B0"] & {"G0", "R0"}
@@ -146,17 +147,17 @@ class TestAllocator:
     def test_best_order_keeps_box_steps_in_order(self):
         jobs, cost = self._setup()
         a = Allocator("A")
-        a.set_precedence(jobs)
-        _, order = a.best_order(["R1", "G0", "R0"], jobs, ((0, 0), E), cost)
+        a.set_jobs(jobs, ((0, 0), E), cost)
+        _, order = a.best_order(["R1", "G0", "R0"])
         assert order.index("R0") < order.index("R1")
 
     def test_detects_waiting_loop(self):
-        jobs, _ = self._setup()
+        jobs, cost = self._setup()
         a = Allocator("A")
-        a.set_precedence(jobs)             # only "R0 before R1"
+        a.set_jobs(jobs, ((0, 0), E), cost)    # only "R0 before R1"
         a.receive("B", 1, {"R1": (1.0, 1), "G0": (1.0, 1)}, [], ["R1", "G0"])   # B: R1 first, then G0
-        assert a.creates_wait_loop(["G0", "R0"], jobs)       # I'd do G0 before R0 -> loop
-        assert not a.creates_wait_loop(["R0", "G0"], jobs)
+        assert a.creates_wait_loop(["G0", "R0"])       # I'd do G0 before R0 -> loop
+        assert not a.creates_wait_loop(["R0", "G0"])
 
     def test_alone_takes_every_job(self):
         jobs, cost = self._setup()
@@ -217,13 +218,13 @@ class TestAllocator:
             while sim.tick < 60 and not all(bot.alloc.committed for bot in sim.bots):
                 sim.step()
             for bot in sim.bots:
-                assert not bot.alloc.creates_wait_loop(bot.alloc.path, bot.jobs()), (name, bot.id)
+                assert not bot.alloc.creates_wait_loop(bot.alloc.path), (name, bot.id)
 
 
 # ------------------------------------------------------------ moving around
 def test_idle_bot_gets_out_of_the_pushers_way():
     # C stands on the line R must be pushed along; A is the natural pusher.
-    sim = make_delivery(delivery_config(), [("A", (1, 4), E), ("B", (9, 9), S), ("C", (5, 4), N)],
+    sim = make_delivery(None, [("A", (1, 4), E), ("B", (9, 9), S), ("C", (5, 4), N)],
                         {"R": ((2, 4), (7, 4))})
     sim.run(200)
     assert sim.goals_reached()
@@ -288,7 +289,7 @@ def test_a_lost_box_is_announced_searched_for_and_found():
 
 def test_nobody_pushes_a_box_it_cannot_see():
     # The bots are told R is at (4,4) but it is not anywhere near there.
-    sim = make_delivery(delivery_config(), [("A", (1, 4), E), ("B", (9, 9), S), ("C", (9, 0), N)],
+    sim = make_delivery(None, [("A", (1, 4), E), ("B", (9, 9), S), ("C", (9, 0), N)],
                         {"R": ((4, 4), (7, 4))}, actual_boxes={"R": (4, 7)})
     sim.run(400)
     assert sim.goals_reached()
@@ -344,10 +345,7 @@ def test_random_layouts_deliver(seed):
 
 @pytest.mark.parametrize("name", ["relay", "spread", "misplaced", "lost_box", "hidden_box"])
 def test_survives_noise_and_lost_messages(name):
-    cfg = delivery_config()
-    cfg.camera.miss_prob = 0.1
-    cfg.camera.range_sigma_m = 0.02
-    cfg.comms.drop_prob = 0.3
+    cfg = noisy_config(drop_prob=0.3)
     sim = DELIVERY_SCENARIOS[name](cfg)
     sim.run(800)
     assert sim.goals_reached()
@@ -376,15 +374,6 @@ def test_one_box_per_bot_covers_every_box_with_any_team_size(n_bots):
     assert max(boxes_per_bot) == (2 if n_bots == 2 else 1)
 
 
-def _noisy(seed):
-    cfg = delivery_config()
-    cfg.seed = seed
-    cfg.camera.miss_prob = 0.1
-    cfg.camera.range_sigma_m = 0.02
-    cfg.comms.drop_prob = 0.2
-    return cfg
-
-
 # Recovery behaviours that only show up in particular random layouts (found by sweeping).
 @pytest.mark.parametrize("misplace, noise, n_bots, seed, behaviour", [
     (2, False, 3, 55, "routes were blocking each other"),     # joint re-plan
@@ -394,7 +383,7 @@ def _noisy(seed):
     (2, False, 3, 34, "another box blocks the push"),
 ])
 def test_recovery_behaviours(misplace, noise, n_bots, seed, behaviour):
-    cfg = _noisy(seed) if noise else delivery_config()
+    cfg = noisy_config(seed) if noise else None
     sim = random_scenario(seed, cfg, misplace=misplace, n_bots=n_bots)
     sim.run(800)
     assert any(behaviour in text for _, _, text in sim.events)
@@ -403,6 +392,6 @@ def test_recovery_behaviours(misplace, noise, n_bots, seed, behaviour):
 
 def test_depth_reading_stops_a_drive_into_a_box_the_detector_missed():
     # The detector missed R right in front of A; without the depth check A pushed R onto the edge.
-    sim = random_scenario(34, _noisy(34), misplace=1, n_bots=5)
+    sim = random_scenario(34, noisy_config(34), misplace=1, n_bots=5)
     sim.run(800)
     assert sim.goals_reached() and sim.world.dead_cell_violations == 0 and sim.world.bumps == 0

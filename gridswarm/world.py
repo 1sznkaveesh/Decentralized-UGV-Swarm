@@ -30,7 +30,7 @@ class BotBody:
 
 
 class GridWorld:
-    def __init__(self, width: int, height: int, cell_size: float = 0.1,
+    def __init__(self, width: int, height: int, cell_size: float = 0.2,
                  energy: Optional[EnergyModel] = None):
         self.width = width
         self.height = height
@@ -41,7 +41,6 @@ class GridWorld:
         self.bodies: dict[str, BotBody] = {}
         self.bumps = 0
         self.energy: dict[str, float] = {}       # energy spent per bot
-        self.pushes: dict[str, int] = {}         # cells pushed per bot
         self.dead_cell_violations = 0            # box pushed onto an edge / corner (should stay 0)
 
     # --- construction -------------------------------------------------
@@ -53,7 +52,6 @@ class GridWorld:
             raise ValueError(f"start cell {cell} for {bot_id} is blocked")
         self.bodies[bot_id] = BotBody(bot_id, cell, heading)
         self.energy[bot_id] = 0.0
-        self.pushes[bot_id] = 0
 
     # --- queries -------------------------------------------------------
     def in_bounds(self, cell: Cell) -> bool:
@@ -108,7 +106,6 @@ class GridWorld:
                 box.cell = beyond
                 body.cell = nxt
                 self.energy[bot_id] += em.push
-                self.pushes[bot_id] += 1
                 if self.is_edge(beyond) and beyond != box.goal:
                     self.dead_cell_violations += 1
                 return True

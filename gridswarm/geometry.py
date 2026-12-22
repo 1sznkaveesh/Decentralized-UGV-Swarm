@@ -50,15 +50,12 @@ def manhattan(a: Cell, b: Cell) -> int:
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
-
 def apply_turn(heading: int, action: Action) -> int:
     if action == Action.TURN_LEFT:
         return (heading + 1) % 4
     if action == Action.TURN_RIGHT:
         return (heading - 1) % 4
     return heading
-
-
 
 
 def range_bearing(from_cell: Cell, heading: int, to_cell: Cell, cell_size: float) -> tuple[float, float]:
@@ -72,8 +69,8 @@ def measurement_to_cell(from_cell: Cell, heading: int, range_m: float, bearing_r
                         cell_size: float) -> Cell:
     """Turn a depth-camera measurement into a grid cell.
 
-    "The box is 1.0 m away, 20 degrees to my left, each cell is 10 cm"
-    -> walk 10 cells along that direction from my own cell and round.
+    "The box is 1 m away, 20 degrees to my left, and cells are 20 cm wide"
+    -> go 5 cells in that direction from my own cell, and round.
     """
     theta = heading_angle(heading) + bearing_rad
     return (from_cell[0] + round(range_m * math.cos(theta) / cell_size),

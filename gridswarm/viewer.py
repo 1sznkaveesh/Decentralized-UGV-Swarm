@@ -114,18 +114,26 @@ class Viewer:
 
     # -------------------------------------------------------------- draw
     def draw(self) -> None:
-        s = self.screen
-        s.fill(BG)
-        world = self.sim.world
         sel = self.sim.bots[self.selected]
+        self.screen.fill(BG)
+        self._draw_grid()
+        self._draw_boxes()
+        self._draw_cameras(sel)
+        self._draw_jobs(sel)
+        self._update_radio()
+        self._draw_radio_lines()
+        self._draw_bots(sel)
+        self._sidebar(sel)
+        self._log()
+        pygame.display.flip()
 
-        # Line-following tracks: every cell is an intersection of these lines.
+    def _draw_grid(self) -> None:
+        """The lines the bots follow, with coordinates: (x, y) is the crossing of column x and row y."""
+        s, world = self.screen, self.sim.world
         for x in range(world.width):
             pygame.draw.line(s, TRACK, self.px((x, 0)), self.px((x, world.height - 1)), 2)
         for y in range(world.height):
             pygame.draw.line(s, TRACK, self.px((0, y)), self.px((world.width - 1, y)), 2)
-        # Coordinates: x counts columns left to right, y counts rows bottom to top.
-        # A cell (x, y) is the crossing of column x and row y.
         edge = MARGIN // 2 + 2
         for x in range(world.width):
             cx = self.px((x, 0))[0]
@@ -139,21 +147,22 @@ class Viewer:
                     font=self.small, color=MUTED)
         self._label("y↑", (MARGIN - edge, MARGIN - edge), font=self.small, color=MUTED)
 
+    def _draw_boxes(self) -> None:
+        s, world = self.screen, self.sim.world
         for box in world.boxes.values():
             if box.goal is not None:
                 r = self.rect(box.goal, GOAL_FRAC)
                 pygame.draw.rect(s, tuple(int(0.3 * c + 0.7 * 245) for c in box.color), r)
                 pygame.draw.rect(s, box.color, r, 2)
                 self._label(box.box_id, self.px(box.goal), dy=self.cs // 2, font=self.small, color=box.color)
-
-
         for c in world.obstacles:
             pygame.draw.rect(s, WALL, self.rect(c, 0.8))
         for box in world.boxes.values():
             pygame.draw.rect(s, box.color, self.rect(box.cell, BOX_FRAC), border_radius=2)
             self._label(box.box_id, self.px(box.cell), font=self.small, color=(255, 255, 255))
 
-        # Depth rays
+    def _draw_cameras(self, sel) -> None:
+        s, world = self.screen, self.sim.world
         tl, br = self.px((0, world.height - 1)), self.px((world.width - 1, 0))
         s.set_clip(pygame.Rect(tl, (br[0] - tl[0] + 1, br[1] - tl[1] + 1)))
         for i, b in enumerate(self.sim.bots):
@@ -170,11 +179,8 @@ class Viewer:
                 pygame.draw.line(s, alpha_col, origin, end, 1)
         s.set_clip(None)
 
-        self._draw_jobs(sel)
-        self._update_radio()
-        self._draw_radio_lines()
-
-        # Bots
+    def _draw_bots(self, sel) -> None:
+        s, world = self.screen, self.sim.world
         for i, b in enumerate(self.sim.bots):
             body = world.bodies[b.id]
             c = self.px(body.cell)
@@ -187,10 +193,6 @@ class Viewer:
             tip = (c[0] + (r + 5) * math.cos(th), c[1] - (r + 5) * math.sin(th))
             pygame.draw.line(s, TEXT, c, tip, 3)
             self._label(b.id, c, font=self.small, color=(255, 255, 255))
-
-        self._sidebar(sel)
-        self._log()
-        pygame.display.flip()
 
     def _bot_color(self, bot_id: str):
         i = next((i for i, b in enumerate(self.sim.bots) if b.id == bot_id), None)
@@ -254,7 +256,7 @@ class Viewer:
     def _describe(self, m) -> str | None:
         p = m.payload
         if m.type == MsgType.BOX_MOVED:
-            why, box, cell = p.get("why"), p["box"], tuple(p["cell"])
+            why, box, cell = p["why"], p["box"], p["cell"]
             if why == "push":
                 return None                     # ordinary push progress, every push
             if why == "missing":
@@ -265,15 +267,15 @@ class Viewer:
                 return f"I bumped {box} to {cell}"
             return f"camera: {box} is really at {cell}"
         if m.type == MsgType.ROUTE:
-            return f"new route for {p['box']}: " + " ".join(f"{p['box']}{r[0]}" for r in p["route"])
+            return f"new route for {p['box']}: " + " ".join(s.job_id for s in p["route"])
         if m.type == MsgType.CLAIMS:
-            unknown = {tuple(c) for c in p.get("unknown", ())}
+            unknown = p["unknown"]
             new_unknown = unknown - self._announced     # the first bot to report it felt the jam
             self._announced |= unknown
             if new_unknown:
                 self._radio.append((m.tick, m.sender, MsgType.BOX_MOVED,
                                     "jammed: something unseen at " + " ".join(map(str, sorted(new_unknown)))))
-            key = (tuple(p.get("order") or ()), tuple(p["done"]))
+            key = (p["order"], p["done"])
             prev = self._prev_claims.get(m.sender)
             self._prev_claims[m.sender] = key
             if prev == key:
@@ -283,7 +285,7 @@ class Viewer:
                 return "finished " + " ".join(mine_done)
             if prev and prev[0] == key[0]:
                 return None                     # only learned what others finished
-            return "my jobs: " + (" -> ".join(p.get("order") or ()) or "none")
+            return "my jobs: " + (" -> ".join(p["order"]) or "none")
         return None
 
     def _draw_radio_lines(self) -> None:
@@ -356,7 +358,6 @@ class Viewer:
         f = font or self.font
         self.screen.blit(f.render(text, True, color), (x, y))
         return y + f.get_linesize()
-
 
     def _log(self) -> None:
         x = MARGIN

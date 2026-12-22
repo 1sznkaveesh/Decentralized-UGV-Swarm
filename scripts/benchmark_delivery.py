@@ -22,7 +22,8 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from gridswarm.benchmark import one_box_per_bot_plan, optimal_plan, run_plan  # noqa: E402
-from gridswarm.delivery_scenarios import DELIVERY_SCENARIOS, delivery_config, random_scenario  # noqa: E402
+from gridswarm.config import SimConfig, noisy_config  # noqa: E402
+from gridswarm.delivery_scenarios import DELIVERY_SCENARIOS, random_scenario  # noqa: E402
 
 
 def central_plans(make):
@@ -36,7 +37,7 @@ def central_plans(make):
 def bench(name: str) -> None:
     make = DELIVERY_SCENARIOS[name]
     rows = []
-    if name in ("relay", "cluster", "spread"):   # elsewhere the bots are told wrong positions: a central plan would be wrong too
+    if name in ("relay", "cluster", "spread"):   # in the others the bots are told wrong positions
         for res in central_plans(make):
             rows.append((res.name, res.estimate, run_plan(make, res.plan), res.plan))
     ex = run_plan(make, None)
@@ -52,19 +53,11 @@ def bench(name: str) -> None:
 
 
 def bench_random(n: int, noise: bool, n_bots: int = 3) -> None:
-    def cfg_for(seed):
-        cfg = delivery_config()
-        cfg.seed = seed
-        if noise:
-            cfg.camera.miss_prob = 0.1
-            cfg.camera.range_sigma_m = 0.02
-            cfg.comms.drop_prob = 0.1
-        return cfg
-
     rows, failed = [], []
     for seed in range(n):
         def make(seed=seed):
-            return random_scenario(seed, cfg_for(seed), n_bots=n_bots)
+            cfg = noisy_config(seed, drop_prob=0.1) if noise else SimConfig(seed=seed)
+            return random_scenario(seed, cfg, n_bots=n_bots)
         best, one = central_plans(make)
         bid = run_plan(make, None, 800)
         one_ex = run_plan(make, one.plan, 800)

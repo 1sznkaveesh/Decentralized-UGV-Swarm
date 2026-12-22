@@ -40,9 +40,15 @@ class DeliveryConfig:
 
 @dataclass
 class SimConfig:
-    cell_size_m: float = 0.1
+    cell_size_m: float = 0.2
     camera: CameraConfig = field(default_factory=CameraConfig)
     comms: CommsConfig = field(default_factory=CommsConfig)
     delivery: DeliveryConfig = field(default_factory=DeliveryConfig)
     energy: EnergyModel = field(default_factory=EnergyModel)
     seed: int = 0
+
+
+def noisy_config(seed: int = 0, drop_prob: float = 0.2) -> SimConfig:
+    """10% missed detections, range noise and lost radio messages."""
+    return SimConfig(camera=CameraConfig(miss_prob=0.1, range_sigma_m=0.02), comms=CommsConfig(drop_prob=drop_prob),
+                     seed=seed)

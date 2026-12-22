@@ -16,17 +16,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from gridswarm.delivery_scenarios import DELIVERY_SCENARIOS, delivery_config, random_scenario  # noqa: E402
-
-
-def make_cfg(args):
-    cfg = delivery_config()
-    cfg.seed = args.seed
-    if args.noise:
-        cfg.camera.miss_prob = 0.1
-        cfg.camera.range_sigma_m = 0.02
-        cfg.comms.drop_prob = 0.2
-    return cfg
+from gridswarm.config import SimConfig, noisy_config  # noqa: E402
+from gridswarm.delivery_scenarios import DELIVERY_SCENARIOS, random_scenario  # noqa: E402
 
 
 def main() -> None:
@@ -42,12 +33,14 @@ def main() -> None:
     ap.add_argument("--bots", type=int, default=3, help="with --random: number of bots (2 to 5)")
     args = ap.parse_args()
 
-    factories = {name: (lambda f=f: f(make_cfg(args))) for name, f in DELIVERY_SCENARIOS.items()}
+    def config() -> SimConfig:
+        return noisy_config(args.seed) if args.noise else SimConfig(seed=args.seed)
+
+    factories = {name: (lambda f=f: f(config())) for name, f in DELIVERY_SCENARIOS.items()}
     start = args.scenario
     if args.random is not None:
         start = f"random {args.random}"
-        factories = {start: lambda: random_scenario(args.random, make_cfg(args), misplace=args.misplace,
-                                                         n_bots=args.bots), **factories}
+        factories = {start: lambda: random_scenario(args.random, config(), args.misplace, args.bots), **factories}
 
     if not args.headless:
         from gridswarm.viewer import Viewer

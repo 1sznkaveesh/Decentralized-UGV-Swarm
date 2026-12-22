@@ -11,7 +11,7 @@ A bot at cell p facing d pushes the box at p+d to p+2d by driving forward.
 * ``job_precedence``: which jobs must be done before which, so that no box is
   pushed into a cell where another box is waiting.
 * ``plan_all_routes``: routes for every box, the same on every bot.
-* ``nearest_matching``: closest reachable cell with some property.
+* ``job_cost``: energy for a bot to drive to a job and do it.
 """
 
 from __future__ import annotations
@@ -19,6 +19,8 @@ from __future__ import annotations
 import heapq
 from collections import deque
 from dataclasses import dataclass
+from functools import lru_cache
+from itertools import groupby
 from typing import Callable, Iterable, Optional
 
 from .energy import EnergyModel
@@ -166,20 +168,14 @@ def plan_box_route(rules: ArenaRules, box_id: str, box_cell: Cell, goal: Cell, o
     ``other_boxes`` and ``avoid`` (for example other boxes' goals, where a box may
     be sitting later) are kept clear by both the box and its pusher.
     """
-    others = frozenset(other_boxes)
-    box_block = others | frozenset(avoid)
     if box_cell == goal:
         return []
+    blocked = frozenset(other_boxes) | frozenset(avoid)
 
-    repos_cache: dict = {}
-    bot_block = box_block
-
-    def reposition(c: Cell, from_h: int, to_h: int) -> Optional[float]:
-        key = (c, from_h, to_h)
-        if key not in repos_cache:
-            r = travel(rules, (back(c, from_h), from_h), (back(c, to_h), to_h), bot_block | {c}, energy)
-            repos_cache[key] = None if r is None else r[0]
-        return repos_cache[key]
+    @lru_cache(maxsize=None)
+    def walk_around(c: Cell, from_h: int, to_h: int) -> Optional[float]:
+        path = travel(rules, (back(c, from_h), from_h), (back(c, to_h), to_h), blocked | {c}, energy)
+        return None if path is None else path[0]
 
     start = (box_cell, None)
     best = {start: 0.0}
@@ -197,13 +193,11 @@ def plan_box_route(rules: ArenaRules, box_id: str, box_cell: Cell, goal: Cell, o
             break
         for d in range(4):
             nb = step(c, d)
-            if not rules.box_may_enter(nb, goal, box_block):
-                continue
-            if not rules.bot_may_enter(back(c, d), bot_block):
+            if not (rules.box_may_enter(nb, goal, blocked) and rules.bot_may_enter(back(c, d), blocked)):
                 continue
             cost = energy.push
             if last is not None and d != last:
-                r = reposition(c, last, d)
+                r = walk_around(c, last, d)
                 if r is None:
                     continue
                 cost += r
@@ -225,16 +219,9 @@ def plan_box_route(rules: ArenaRules, box_id: str, box_cell: Cell, goal: Cell, o
     dirs.reverse()
 
     segments: list[Segment] = []
-    cell = box_cell
-    i = 0
-    while i < len(dirs):
-        j = i
-        while j < len(dirs) and dirs[j] == dirs[i]:
-            j += 1
-        seg = Segment(box_id, first_index + len(segments), cell, dirs[i], j - i)
-        segments.append(seg)
-        cell = seg.end
-        i = j
+    for heading, pushes in groupby(dirs):
+        start_cell = segments[-1].end if segments else box_cell
+        segments.append(Segment(box_id, first_index + len(segments), start_cell, heading, len(list(pushes))))
     return segments
 
 
@@ -307,6 +294,23 @@ def job_precedence(routes: dict[str, list[Segment]]) -> tuple[dict[str, set[str]
     return preds, ok
 
 
+def has_loop(pairs: Iterable[tuple[str, str]]) -> bool:
+    """Do these (earlier job, later job) pairs contradict each other by going round in a circle?"""
+    after: dict[str, set[str]] = {}
+    for a, b in pairs:
+        after.setdefault(a, set()).add(b)
+    path, clear = set(), set()
+
+    def loop_from(job: str) -> bool:
+        path.add(job)
+        if any(n in path or (n not in clear and loop_from(n)) for n in after.get(job, ())):
+            return True
+        path.remove(job)
+        clear.add(job)
+        return False
+    return any(loop_from(j) for j in after if j not in clear)
+
+
 def ancestors(preds: dict[str, set[str]]) -> dict[str, set[str]]:
     """Every job that must come (directly or indirectly) before each job."""
     out: dict[str, set[str]] = {}
@@ -324,6 +328,19 @@ def ancestors(preds: dict[str, set[str]]) -> dict[str, set[str]]:
     for j in preds:
         visit(j)
     return out
+
+
+def job_cost(rules: ArenaRules, energy: EnergyModel, pose: Pose, seg: Segment, box_cells: dict[str, Cell],
+             routes: dict[str, list[Segment]], before: dict[str, set[str]]) -> Optional[float]:
+    """Energy to drive from ``pose`` to a job and do it. None = can't get there.
+
+    Other boxes are in the way, except those that must move ``before`` this job starts.
+    """
+    first = before.get(seg.job_id, ())
+    boxes = {c for b, c in box_cells.items()
+             if b != seg.box_id and not (routes.get(b) and routes[b][0].job_id in first)}
+    path = travel(rules, pose, seg.stand, boxes | {seg.start}, energy)
+    return None if path is None else path[0] + energy.push * seg.length
 
 
 # ---------------------------------------------------------------- routes
