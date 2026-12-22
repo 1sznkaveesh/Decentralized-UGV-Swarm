@@ -1,6 +1,6 @@
 # Spec: Collective box delivery (3 boxes, 3 goals, 2 to 5 bots)
 
-Status: resolved (implemented 2026-12-21, scaling to 2–5 bots added 2026-12-22)
+Implemented 2026-12-21; scaling to 2–5 bots added 2026-12-22.
 
 ## Goal
 
